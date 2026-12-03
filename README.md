@@ -31,6 +31,28 @@ Leave **Keep the original course ID** ticked when the new package replaces a cou
 
 Only packages made with this tool can be imported. Importing and rebuilding is also how an older package gets the current player.
 
+## Chrome extension
+
+The non-branded builder is also available as a Chrome extension (in `chrome-extension/`). It's the same tool: click the extension's toolbar button and the builder opens in a tab, or comes to the front if it's already open. It needs no permissions and, like the HTML file, runs entirely in the browser. The only difference is that the "save this page to your desktop" link is left out, since there's no page to save.
+
+**To install it for yourself** (or to try a change):
+
+1. In Chrome, go to `chrome://extensions` and turn on **Developer mode** (top right).
+2. Click **Load unpacked** and choose the `chrome-extension` folder.
+3. Pin it from the puzzle-piece menu so the button stays on the toolbar.
+
+After changing the builder, rebuild the extension, then click the reload button on the extension's card in `chrome://extensions`.
+
+**Rebuilding.** `chrome-extension/builder.html` and `builder.js` are generated from `scorm_video_builder5-non-branded.html`, so edit the builder, never those two files, and then run (Node.js needed):
+
+```powershell
+node chrome-extension/build.js
+```
+
+Chrome extensions can't run a page's inline script, so the build moves the builder's script into `builder.js`. If a later change to the builder means the build can't find something it changes, it stops and says what, rather than making a broken extension.
+
+**Publishing to the Chrome Web Store.** The build also writes `scorm_video_builder5-chrome-extension.zip` (not kept in git): that's the file to upload in the Chrome Web Store developer dashboard. Raise `version` in `chrome-extension/manifest.json` before each upload; the store rejects a version it already has.
+
 ## What the learner sees
 
 The course title and Exit button (unless turned off), the description, and the video. The playback controls sit over the bottom of the video and hide while it plays; moving the mouse over the video (or tapping it, or pressing Tab) brings them back. They include:
@@ -47,6 +69,7 @@ The seek bar shows which parts have been watched. When the learner has watched e
 |------|---------|
 | `scorm_video_builder5.html` | The builder — Burns & McDonnell branded theme included |
 | `scorm_video_builder5-non-branded.html` | Same tool, no B&M branding — use for other clients |
+| `chrome-extension/` | The non-branded builder as a Chrome extension (see [Chrome extension](#chrome-extension)) |
 | `index.html` | Pre-built generic player — drop it into a package folder alongside `video.mp4` instead of building through the tool |
 | `index.zip` | `index.html` zipped, for downloading |
 | `Player Theme Preview.html` | Previews the player themes |

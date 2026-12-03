@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "SCORM Video Builder",
+  "version": "5.0.0",
+  "description": "Turn an MP4 video into a SCORM 1.2 package for your LMS, with captions, completion tracking and themes. Runs in your browser.",
+  "minimum_chrome_version": "116",
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_title": "Open SCORM Video Builder",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+  },
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+}

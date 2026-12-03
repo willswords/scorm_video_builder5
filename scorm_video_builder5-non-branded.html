@@ -3094,17 +3094,75 @@ function positionScrubPrev(frac,r){
   const px=frac*r.width;
   scrubPrev.style.left=Math.max(pw/2,Math.min(r.width-pw/2,px))+'px';
 }
-function drawScrubFrame(source){
-  if(!scrubPrev)return;
+// Draws a video frame into a 192x108 canvas, letterboxed (cleared first, so no old frame shows at the edges)
+function drawFrameInto(canvas,source){
   const vw=source.videoWidth||192,vh=source.videoHeight||108;
   const scale=Math.min(192/vw,108/vh);
   const dw=vw*scale,dh=vh*scale;
-  scrubPrev.getContext('2d').drawImage(source,(192-dw)/2,(108-dh)/2,dw,dh);
+  const c=canvas.getContext('2d');
+  c.clearRect(0,0,192,108);
+  c.drawImage(source,(192-dw)/2,(108-dh)/2,dw,dh);
+}
+function drawScrubFrame(source){if(scrubPrev)drawFrameInto(scrubPrev,source);}
+
+// ── Seek bar preview frames ──
+// Setting the hidden preview video's position on every mouse move restarts its seek each time, so
+// while the mouse keeps moving few seeks finish and the picture freezes. Instead only one seek runs
+// at a time; when it finishes its frame is drawn and the next seek goes straight to wherever the
+// pointer is by then. The video is split into up to 200 slots and each slot's frame is kept once
+// drawn, so going back over the bar is instant, and while a new frame loads the nearest kept one
+// shows. Browsers with fastSeek (Firefox, Safari) jump to the nearest keyframe, which is much quicker.
+const PREV_SLOTS=200;
+let prevStep=0,prevWant=-1,prevShown=-1,prevPending=-1,prevBusyAt=0;
+const prevCache=new Map();
+function prevSlotOf(t){
+  if(!prevStep)prevStep=Math.max(0.5,dur/PREV_SLOTS);
+  return Math.max(0,Math.min(Math.floor(t/prevStep),Math.floor((dur-0.01)/prevStep)));
+}
+function showPrevFrame(slot){
+  const c=prevCache.get(slot);
+  if(!c||!scrubPrev)return false;
+  const ctx=scrubPrev.getContext('2d');
+  ctx.clearRect(0,0,192,108);
+  ctx.drawImage(c,0,0);
+  prevShown=slot;
+  return true;
+}
+function previewAt(t){
+  if(!dur||!prevVid)return;
+  const slot=prevSlotOf(t);
+  prevWant=slot;
+  if(prevShown===slot)return;
+  if(showPrevFrame(slot))return;
+  // Not drawn yet: show the nearest kept frame meanwhile (within 15 slots), then fetch the real one
+  for(let d=1;d<=15;d++){if(showPrevFrame(slot-d)||showPrevFrame(slot+d))break;}
+  nextPrevSeek();
+}
+function nextPrevSeek(){
+  // A seek that never finished (for example a network error) doesn't block the next one for long
+  if(prevPending>=0&&performance.now()-prevBusyAt<1500)return;
+  if(prevWant<0||prevCache.has(prevWant)){prevPending=-1;return;}
+  prevPending=prevWant;prevBusyAt=performance.now();
+  const t=Math.min(dur-0.05,(prevWant+0.5)*prevStep);
+  if(typeof prevVid.fastSeek==='function')prevVid.fastSeek(t);else prevVid.currentTime=t;
+}
+function onPrevSeeked(){
+  if(prevPending<0)return;
+  const slot=prevPending;
+  prevPending=-1;
+  if(prevVid.videoWidth){
+    const c=document.createElement('canvas');c.width=192;c.height=108;
+    drawFrameInto(c,prevVid);
+    prevCache.set(slot,c);
+  }
+  // Show it if the pointer is still on that slot, or nearer to it than the frame showing now
+  if(slot===prevWant||Math.abs(slot-prevWant)<Math.abs(prevShown-prevWant))showPrevFrame(slot);
+  nextPrevSeek();
 }
 function seekTo(e){
   const r=sw.getBoundingClientRect();
   let frac=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
-  if(dur){const t=limitSkip(frac*dur);frac=t/dur;vid.currentTime=t;}
+  if(dur){const t=limitSkip(frac*dur);frac=t/dur;vid.currentTime=t;if(drag)previewAt(t);}
   th.style.left=(frac*100)+'%';
   if(drag)positionScrubPrev(frac,r);
 }
@@ -3135,7 +3193,7 @@ sw.addEventListener('mousemove',e=>{
   const frac=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
   positionScrubPrev(frac,r);
   scrubPrev.classList.add('on');
-  prevVid.currentTime=frac*dur;
+  previewAt(frac*dur);
 });
 sw.addEventListener('mouseleave',()=>{
   if(!drag&&scrubPrev)scrubPrev.classList.remove('on');
@@ -3154,9 +3212,9 @@ sw.addEventListener('pointermove',e=>{
 });
 sw.addEventListener('pointerleave',()=>{if(!drag)sw.style.cursor='';});
 if(prevVid){
-  prevVid.addEventListener('seeked',()=>{
-    if(!drag)drawScrubFrame(prevVid);
-  });
+  prevVid.addEventListener('seeked',onPrevSeeked);
+  // If the video is reloaded with a different length, the kept frames no longer line up
+  prevVid.addEventListener('loadedmetadata',()=>{prevCache.clear();prevStep=0;prevShown=-1;prevWant=-1;prevPending=-1;});
 }
 
 // ── Seekbar tooltip ───────────────────────────────────────────────────────
