@@ -51,7 +51,7 @@ node chrome-extension/build.js
 
 Chrome extensions can't run a page's inline script, so the build moves the builder's script into `builder.js`. If a later change to the builder means the build can't find something it changes, it stops and says what, rather than making a broken extension.
 
-**Publishing to the Chrome Web Store.** The build also writes `scorm_video_builder5-chrome-extension.zip` (not kept in git): that's the file to upload in the Chrome Web Store developer dashboard. Raise `version` in `chrome-extension/manifest.json` before each upload; the store rejects a version it already has.
+**Publishing to the Chrome Web Store.** The build also writes `scorm_video_builder5-chrome-extension.zip` (not kept in git): that's the file to upload in the Chrome Web Store developer dashboard. Raise `version` in `chrome-extension/manifest.json` before each upload; the store rejects a version it already has. `chrome-extension/store/` has the listing: `listing.md` (the description and the answers for the store's privacy questions) and the store icon, screenshots and promo tile. It isn't part of the extension's zip.
 
 ## What the learner sees
 
