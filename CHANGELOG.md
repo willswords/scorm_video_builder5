@@ -13,6 +13,7 @@ Version 5 starts here: `scorm_video_builder5.html` and `scorm_video_builder5-non
   - The furthest point is the end of the unbroken stretch watched from the start, so it carries over to later visits from the saved progress. A saved position past it (for example, if the option was turned on after learners started) resumes at the furthest point instead.
   - Playback speed isn't limited: a learner can still watch at up to 2×.
   - The setting is `prevent-skip-ahead` in `config.xml`, so it can be changed after packaging, and importing a package keeps it.
+- **`Player Theme Preview.html` shows the current player.** The mockup now has the controls over the video with progress in the controls row, and new states: Paused, Watching (controls hidden), Loading, Skip blocked and Connection lost, alongside Resuming, Incomplete, Complete and CC On. Options switch the title and Exit button, the Mark complete button, and a phone-width layout (progress below the video). The Clean theme's resume colour now matches the player.
 - **Fixed: dragging text onto the links list could move a link.** Dropping text (for example, a selection from another box) on a link moved the first link. Only dragging a link now reorders the list.
 
 ### Video player

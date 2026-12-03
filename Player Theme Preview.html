@@ -52,27 +52,6 @@
   --chrome-shadow-lg: 0 4px 20px rgba(0,0,0,0.4);
 }
 
-/* ── Player tokens (switched by JS) ── */
-#player-root {
-  --bg: #f4f6fb; --surface: #ffffff; --surface2: #eef0f7; --border: #dde2ed;
-  --text: #1c2540; --muted: #64748b; --accent: #2563eb; --ab: #3b82f6;
-  --watched: #10b981; --watched-dim: rgba(16,185,129,0.08);
-  --exit: #ef4444; --exit-bg: rgba(239,68,68,0.08); --exit-border: rgba(239,68,68,0.25);
-  --bookmark: #f59e0b; --bookmark-bg: rgba(245,158,11,0.08);
-  --mono: 'Aptos','Segoe UI',system-ui,sans-serif;
-  --sans: 'Aptos','Segoe UI',system-ui,sans-serif;
-  --hover: #e8ebf5; --watched-border: rgba(16,185,129,0.35); --watched-sub: rgba(16,185,129,0.6);
-  --overlay-bg: #ffffff; --overlay-border: #dde2ed;
-  --tag-bg: rgba(37,99,235,0.08); --tag-border: rgba(37,99,235,0.2);
-  --active-clr: #2563eb; --active-bg: rgba(37,99,235,0.08); --active-border: rgba(37,99,235,0.25);
-  --sc-clr: #059669; --sc-bg: rgba(5,150,105,0.08); --sc-border: rgba(5,150,105,0.3);
-  --sc-hover-bg: rgba(5,150,105,0.12); --sc-hover-border: rgba(5,150,105,0.5);
-  --exitbtn-clr: #dc2626; --exitbtn-bg: rgba(220,38,38,0.07);
-  --exitbtn-border: rgba(220,38,38,0.28); --exitbtn-shadow: rgba(220,38,38,0.15);
-  --watched-num: #059669;
-  --warn-clr: #b45309; --warn-bg: rgba(180,83,9,0.08); --warn-border: rgba(180,83,9,0.35); --warn-sub: rgba(180,83,9,0.70);
-}
-
 /* ── Reset / base ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 body {
@@ -83,242 +62,164 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0;
   padding-block: 28px;
   padding-inline: 16px;
 }
 
 /* ── Control bar ── */
-.controls-wrap {
-  width: 100%;
-  max-width: 860px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 20px;
-}
-.control-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
+.controls-wrap { width: 100%; max-width: 860px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+.control-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .control-label {
-  font-size: .65rem;
-  font-weight: 600;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  color: var(--chrome-muted);
-  min-width: 44px;
+  font-size: .65rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--chrome-muted); min-width: 56px;
 }
-.pill-group {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
+.pill-group { display: flex; gap: 6px; flex-wrap: wrap; }
 .pill {
-  background: var(--chrome-surface);
-  border: 1px solid var(--chrome-border);
-  color: var(--chrome-muted);
-  border-radius: 20px;
-  padding: 5px 14px;
-  font-size: .78rem;
-  font-weight: 500;
-  cursor: pointer;
-  font-family: inherit;
-  transition: background .15s, color .15s, border-color .15s;
-  white-space: nowrap;
-  box-shadow: var(--chrome-shadow);
+  background: var(--chrome-surface); border: 1px solid var(--chrome-border); color: var(--chrome-muted);
+  border-radius: 20px; padding: 5px 14px; font-size: .78rem; font-weight: 500; cursor: pointer;
+  font-family: inherit; transition: background .15s, color .15s, border-color .15s;
+  white-space: nowrap; box-shadow: var(--chrome-shadow);
 }
 .pill:hover { color: var(--chrome-text); border-color: var(--chrome-accent); }
-.pill.on-theme {
-  background: var(--chrome-pill-on-bg);
-  color: var(--chrome-pill-on-clr);
-  border-color: var(--chrome-pill-on-clr);
-  font-weight: 600;
-}
-.pill.on-state {
-  background: var(--chrome-pill-state-bg);
-  color: var(--chrome-pill-state-clr);
-  border-color: var(--chrome-pill-state-clr);
-  font-weight: 600;
-}
+.pill.on-theme { background: var(--chrome-pill-on-bg); color: var(--chrome-pill-on-clr); border-color: var(--chrome-pill-on-clr); font-weight: 600; }
+.pill.on-state { background: var(--chrome-pill-state-bg); color: var(--chrome-pill-state-clr); border-color: var(--chrome-pill-state-clr); font-weight: 600; }
+.control-note { font-size: .72rem; color: var(--chrome-muted); line-height: 1.5; }
 
-/* ── Player shell ── */
+/* ── Player page (the area inside the LMS frame) ── */
 #player-root {
-  width: 100%;
-  max-width: 860px;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: var(--chrome-shadow-lg);
-  border: 1px solid var(--chrome-border);
-  transition: background .3s;
+  width: 100%; max-width: 860px; background: var(--bg);
+  border-radius: 12px; overflow: hidden; box-shadow: var(--chrome-shadow-lg);
+  border: 1px solid var(--chrome-border); transition: background .3s, max-width .3s;
 }
-.p-inner {
-  padding: 20px 22px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  background: var(--bg);
-  transition: background .3s;
-}
-/* ── Player elements ── */
-.p-hdr {
-  display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap;
-}
-.p-title {
-  font-family: var(--sans); font-size: .98rem; font-weight: 500;
-  letter-spacing: .01em; flex: 1; color: var(--text);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.p-tag {
-  font-family: var(--mono); font-size: .58rem; color: var(--ab);
-  background: var(--tag-bg); border: 1px solid var(--tag-border);
-  padding: 2px 8px; border-radius: 3px; text-transform: uppercase;
-  letter-spacing: .08em; flex-shrink: 0;
-}
+#player-root.narrow { max-width: 375px; }
+.p-inner { padding: 20px; display: flex; flex-direction: column; font-family: var(--sans); color: var(--text); }
+#player-root.narrow .p-inner { padding: 12px; }
+
+/* Title and Exit (can be turned off when the LMS shows its own) */
+.p-hdr { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+.p-hdr.off { display: none; }
+.p-title { font-size: 1rem; font-weight: 500; letter-spacing: .02em; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p-exitbtn {
-  background: var(--exitbtn-bg); border: 1.5px solid var(--exitbtn-border);
-  color: var(--exitbtn-clr); border-radius: 6px; padding: 6px 16px;
-  font-size: .76rem; cursor: pointer; font-family: var(--sans); font-weight: 600;
-  flex-shrink: 0; letter-spacing: .03em;
+  background: var(--exitbtn-bg); border: 1.5px solid var(--exitbtn-border); color: var(--exitbtn-clr);
+  border-radius: 6px; padding: 7px 18px; font-size: .78rem; cursor: pointer; font-family: var(--sans);
+  font-weight: 600; flex-shrink: 0; letter-spacing: .04em;
 }
-.p-desc { font-family: var(--sans); font-size: .78rem; color: var(--muted); margin-bottom: 12px; line-height: 1.5; }
+.p-desc { font-size: .8rem; color: var(--muted); margin-bottom: 14px; line-height: 1.6; }
+
+/* Video, with the controls over its bottom edge */
 .p-vframe {
-  background: #000; height: 260px; display: flex; align-items: center;
-  justify-content: center; border-radius: 7px 7px 0 0;
-  border: 1px solid var(--border); border-bottom: none;
+  position: relative; aspect-ratio: 16/9; border-radius: 8px; border: 1px solid var(--border);
+  background: radial-gradient(ellipse at 30% 35%, #3b4a63 0%, #1b2333 45%, #0a0d14 100%);
+  overflow: hidden; container-type: inline-size;
 }
-.p-vicon { color: rgba(255,255,255,.15); font-size: 2.6rem; }
+.p-scene { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: rgba(255,255,255,.18); font-size: clamp(16px, 4cqw, 34px); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.p-playicon {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 72px; height: 72px;
+  background: rgba(0,0,0,.52); border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 28px; color: #fff; z-index: 5;
+}
+.p-caps { position: absolute; left: 4%; right: 4%; z-index: 4; text-align: center; font-size: clamp(14px,3.1cqw,40px);
+  line-height: 1.4; bottom: calc(var(--ctrl-h, 90px) + 6px); transition: bottom .25s; }
+.p-vframe.ctrl-hidden .p-caps { bottom: 5%; }
+.p-caps span { background: rgba(0,0,0,.75); color: #fff; padding: .08em .45em; border-radius: 4px; }
+.p-loading {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); z-index: 6;
+  display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; max-width: 90%;
+  background: rgba(0,0,0,.62); border-radius: 12px; padding: 16px 22px 14px;
+}
+.p-spin { width: 46px; height: 46px; border-radius: 50%; border: 4px solid rgba(255,255,255,.25); border-top-color: #fff; animation: pspin .9s linear infinite; }
+@keyframes pspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .p-spin { animation-duration: 2.5s; } }
+.p-loading-msg { font-size: .85rem; color: #fff; line-height: 1.4; }
+.p-seekhint {
+  position: absolute; left: 50%; bottom: calc(var(--ctrl-h, 90px) + 10px); transform: translateX(-50%); z-index: 7;
+  background: rgba(0,0,0,.82); color: #fff; font-size: .8rem; line-height: 1.4; padding: 6px 12px; border-radius: 6px;
+  max-width: 92%; text-align: center; white-space: nowrap;
+}
 .p-ctrls {
-  background: var(--surface); border: 1px solid var(--border);
-  border-top: none; border-radius: 0 0 7px 7px; padding: 12px 14px 14px;
-  display: flex; flex-direction: column; gap: 10px;
-  transition: background .3s;
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 6;
+  background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.45) 35%, rgba(0,0,0,.75));
+  padding: 30px 14px 12px; display: flex; flex-direction: column; gap: 10px; transition: opacity .25s;
 }
-.p-seek {
-  position: relative; height: 9px; background: var(--surface2);
-  border-radius: 4px; overflow: hidden;
-}
-.p-seek-fill {
-  position: absolute; inset: 0; border-radius: 4px;
-  background: linear-gradient(90deg,
-    var(--watched) 0%, var(--watched) 22%,
-    var(--surface2) 22%, var(--surface2) 24%,
-    var(--watched) 24%, var(--watched) 69%,
-    var(--surface2) 69%, var(--surface2) 73%,
-    var(--watched) 73%, var(--watched) 79%,
-    var(--surface2) 79%, var(--surface2) 100%);
-}
+.p-vframe.ctrl-hidden .p-ctrls { opacity: 0; }
+#player-root.narrow .p-ctrls { padding: 22px 10px 8px; }
+.p-seek { position: relative; height: 10px; border-radius: 5px; background: rgba(255,255,255,.3); }
+.p-seek-fill { position: absolute; inset: 0; border-radius: 5px; }
 .p-seek-thumb {
-  position: absolute; top: 50%; left: 69%; width: 13px; height: 13px;
-  background: var(--text); border-radius: 50%;
-  transform: translate(-50%, -50%); z-index: 2;
-  box-shadow: 0 0 0 2px rgba(0,0,0,.12);
+  position: absolute; top: 50%; width: 14px; height: 14px; background: #fff; border-radius: 50%;
+  transform: translate(-50%,-50%); box-shadow: 0 0 0 2px rgba(0,0,0,.6); z-index: 2;
 }
-.p-row {
-  display: flex; align-items: center; gap: 9px; flex-wrap: nowrap; min-width: 0;
+.p-seek.blocked { cursor: not-allowed; }
+.p-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#player-root.narrow .p-row { gap: 5px; }
+.p-gap { flex: 1 1 0; min-width: 0; }
+.p-btn {
+  background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.22); color: #fff; cursor: pointer;
+  font-family: var(--mono); font-weight: 600; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
 }
-.p-pbtn {
-  width: 36px; height: 36px; background: var(--surface2); border: 1px solid var(--border);
-  color: var(--text); border-radius: 50%; display: flex; align-items: center;
-  justify-content: center; font-size: 13px; cursor: pointer; flex-shrink: 0;
+.p-pbtn { width: 38px; height: 38px; border-radius: 50%; font-size: 14px; gap: 4px; }
+.p-pbtn.playing::before, .p-pbtn.playing::after { content: ''; display: block; width: 4px; height: 14px; background: currentColor; border-radius: 1px; }
+.p-rwbtn { width: 32px; height: 32px; border-radius: 50%; font-size: 11px; }
+#player-root.narrow .p-pbtn { width: 34px; height: 34px; }
+#player-root.narrow .p-rwbtn { width: 30px; height: 30px; }
+.p-sq { border-radius: 6px; padding: 6px 10px; font-size: .72rem; letter-spacing: .04em; }
+#player-root.narrow .p-sq { padding: 5px 7px; }
+.p-sq.active { background: rgba(255,255,255,.3); border-color: #fff; }
+.p-time { font-family: var(--mono); font-size: .72rem; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); white-space: nowrap; flex-shrink: 0; }
+.p-vol { color: #fff; font-size: .85rem; flex-shrink: 0; }
+
+/* Progress: in the controls row, or below the video in a narrow window */
+.p-progress { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.p-cstat { font-size: .75rem; color: var(--muted); white-space: nowrap; }
+.p-cstat b { color: var(--text); font-weight: 600; }
+.p-cstat b.done { color: var(--watched-num); }
+.p-pill {
+  font-size: .66rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; padding: 3px 9px;
+  border-radius: 999px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap;
 }
-.p-rwbtn {
-  width: 30px; height: 30px; background: var(--surface2); border: 1px solid var(--border);
-  color: var(--text); border-radius: 50%; display: flex; align-items: center;
-  justify-content: center; font-size: 10px; cursor: pointer; flex-shrink: 0;
-  font-family: var(--mono); font-weight: 600;
+.p-pill.done { color: var(--watched-num); border-color: var(--watched-border); }
+.p-pill.done::before { content: '\2713  '; }
+.p-sc {
+  background: var(--sc-bg); border: 1px solid var(--sc-border); color: var(--sc-clr); border-radius: 6px;
+  padding: 6px 12px; font-size: .75rem; cursor: pointer; font-family: var(--sans); font-weight: 600;
+  letter-spacing: .02em; white-space: nowrap;
 }
-.p-time { font-family: var(--mono); font-size: .7rem; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
-.p-spacer { flex: 1; }
-.p-ccbtn {
-  background: var(--surface2); border: 1px solid var(--border); color: var(--muted);
-  border-radius: 5px; padding: 5px 9px; font-size: .7rem; cursor: pointer;
-  font-family: var(--mono); font-weight: 600; letter-spacing: .04em;
-}
-.p-ccbtn.active { color: var(--active-clr); border-color: var(--active-border); background: var(--active-bg); }
-.p-speed {
-  background: var(--surface2); border: 1px solid var(--border); color: var(--text);
-  border-radius: 5px; padding: 4px 7px; font-size: .7rem; font-family: var(--mono);
-  font-weight: 600; -webkit-appearance: none; appearance: none; cursor: pointer;
-}
-.p-fbtn {
-  background: var(--surface2); border: 1px solid var(--border); color: var(--text);
-  border-radius: 5px; padding: 5px 10px; font-size: .73rem; cursor: pointer; font-family: var(--sans);
-}
-/* banners */
-.p-banner {
-  display: none; align-items: center; gap: 12px;
-  background: var(--watched-dim); border: 1px solid var(--watched-border);
-  border-radius: 7px; padding: 11px 14px; margin-top: 8px;
-}
+.p-sc.off { display: none; }
+.p-ctrls .p-cstat { color: rgba(255,255,255,.8); text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.p-ctrls .p-cstat b { color: #fff; }
+.p-ctrls .p-cstat b.done, .p-ctrls .p-pill.done { color: #fff; color: color-mix(in srgb, var(--watched) 55%, #fff); }
+.p-ctrls .p-pill { background: rgba(0,0,0,.45); border-color: rgba(255,255,255,.3); color: rgba(255,255,255,.85); }
+.p-ctrls .p-pill.done { border-color: currentColor; }
+.p-ctrls .p-sc { background: rgba(0,0,0,.45); color: #fff; color: color-mix(in srgb, var(--sc-clr) 55%, #fff); border-color: currentColor; }
+.p-below { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.p-below:empty { display: none; }
+.p-below .p-progress { flex-wrap: wrap; }
+
+/* Banners below the video */
+.p-banner { display: none; align-items: center; gap: 12px; border-radius: 7px; padding: 12px 16px; margin-top: 8px; }
 .p-banner.on { display: flex; }
-.p-banner-resuming {
-  display: none; align-items: center; gap: 12px;
-  background: var(--warn-bg); border: 1px solid var(--warn-border);
-  border-radius: 7px; padding: 11px 14px; margin-top: 8px;
+.p-banner.done { background: var(--watched-dim); border: 1px solid var(--watched-border); }
+.p-banner.warn { background: var(--warn-bg); border: 1px solid var(--warn-border); }
+.p-banner.lost { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.4); }
+.b-icon { font-size: 1.1rem; flex-shrink: 0; }
+.b-main { font-size: .82rem; font-weight: 500; }
+.b-sub { font-family: var(--mono); font-size: .62rem; margin-top: 2px; line-height: 1.5; }
+.done .b-main { color: var(--watched); } .done .b-sub { color: var(--watched-sub); }
+.warn .b-main { color: var(--warn-clr); } .warn .b-sub { color: var(--warn-sub); }
+.lost .b-main { color: #fca5a5; } .lost .b-sub { color: rgba(252,165,165,0.6); }
+.b-btn {
+  margin-left: auto; border-radius: 5px; padding: 5px 12px; font-size: .72rem; cursor: pointer;
+  font-family: var(--sans); white-space: nowrap; flex-shrink: 0;
 }
-.p-banner-resuming.on { display: flex; }
-.p-banner-incomplete {
-  display: none; align-items: center; gap: 12px;
-  background: var(--warn-bg); border: 1px solid var(--warn-border);
-  border-radius: 7px; padding: 11px 14px; margin-top: 8px;
-}
-.p-banner-incomplete.on { display: flex; }
-.b-icon { font-size: 1rem; flex-shrink: 0; }
-.b-main { font-family: var(--sans); font-size: .8rem; font-weight: 500; color: var(--watched); }
-.b-sub  { font-family: var(--mono); font-size: .6rem; color: var(--watched-sub); margin-top: 2px; }
-.b-resume-main { font-family: var(--sans); font-size: .8rem; font-weight: 500; color: var(--warn-clr); }
-.b-resume-sub  { font-family: var(--mono); font-size: .6rem; color: var(--warn-sub); margin-top: 2px; }
-.b-inc-main { font-family: var(--sans); font-size: .8rem; font-weight: 500; color: var(--warn-clr); }
-.b-inc-sub  { font-family: var(--mono); font-size: .6rem; color: var(--warn-sub); margin-top: 2px; }
-.b-resumebtn {
-  margin-left: auto; background: var(--warn-bg); border: 1px solid var(--warn-border);
-  color: var(--warn-clr); border-radius: 5px; padding: 4px 11px; font-size: .7rem;
-  cursor: pointer; font-family: var(--sans); white-space: nowrap; flex-shrink: 0;
-}
-.b-gapbtn {
-  margin-left: auto; background: var(--warn-bg); border: 1px solid var(--warn-border);
-  color: var(--warn-clr); border-radius: 5px; padding: 4px 11px; font-size: .7rem;
-  cursor: pointer; font-family: var(--sans); white-space: nowrap; flex-shrink: 0;
-}
-/* stats */
-.p-stats {
-  display: grid; grid-template-columns: repeat(3,1fr); gap: 1px;
-  background: var(--border); border: 1px solid var(--border); border-radius: 7px;
-  overflow: hidden; margin-top: 10px;
-}
-.p-stat {
-  background: var(--surface); padding: 11px 13px;
-  display: flex; flex-direction: column; gap: 3px; transition: background .3s;
-}
-.p-slbl {
-  font-family: var(--mono); font-size: .56rem; color: var(--muted);
-  text-transform: uppercase; letter-spacing: .1em;
-}
-.p-sval {
-  font-family: var(--mono); font-size: 1.15rem; font-weight: 500;
-  color: var(--text); transition: color .3s;
-}
-.p-sval.done { color: var(--watched); }
-#p-watched { color: var(--watched-num); }
-/* self-complete */
-.p-selfcomplete {
-  display: none; width: 100%; margin-top: 10px;
-  background: var(--sc-bg); border: 1px solid var(--sc-border); color: var(--sc-clr);
-  border-radius: 7px; padding: 9px 14px; font-size: .8rem;
-  cursor: pointer; font-family: var(--sans); font-weight: 500; text-align: center;
-}
-.p-selfcomplete.vis { display: block; }
-/* lms row */
-.p-lmsrow { display: flex; align-items: center; gap: 7px; margin-top: 8px; }
-.p-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
-.p-dot.ok { background: var(--watched); box-shadow: 0 0 5px var(--watched); }
-.p-dlbl { font-family: var(--mono); font-size: .56rem; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+.b-gapbtn { background: rgba(251,191,36,.15); border: 1px solid rgba(251,191,36,.4); color: #fbbf24; font-weight: 500; }
+.b-resumebtn { background: rgba(250,204,21,.15); border: 1px solid rgba(250,204,21,.4); color: var(--bookmark); }
+
+/* LMS status line: only when something needs attention (here, a lost connection) */
+.p-lmsrow { display: none; align-items: center; gap: 7px; margin-top: 8px; }
+.p-lmsrow.on { display: flex; }
+.p-dot { width: 7px; height: 7px; border-radius: 50%; background: #f87171; }
+.p-dlbl { font-family: var(--mono); font-size: .58rem; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
 </style>
 </head>
 <body>
@@ -328,88 +229,110 @@ body {
   <div class="control-row">
     <span class="control-label">Theme</span>
     <div class="pill-group" id="themeGroup">
-      <button class="pill" onclick="setTheme('techie')">Techie (dark)</button>
-      <button class="pill" onclick="setTheme('bmcd')">Burns &amp; McDonnell</button>
-      <button class="pill on-theme" onclick="setTheme('clean')">Clean (light)</button>
-      <button class="pill" onclick="setTheme('a11y')">Most Accessible (WCAG AA)</button>
-      <button class="pill hotdog-pill" onclick="setTheme('hotdog')" style="display:none;background:#FF0000;color:#FFFF00;border-color:#FFFF00">&#127991; Hot Dog Stand</button>
+      <button class="pill" data-theme="techie">Techie (dark)</button>
+      <button class="pill" data-theme="bmcd">Burns &amp; McDonnell</button>
+      <button class="pill on-theme" data-theme="clean">Clean (light)</button>
+      <button class="pill" data-theme="a11y">Most Accessible (WCAG AA)</button>
+      <button class="pill hotdog-pill" data-theme="hotdog" style="display:none;background:#FF0000;color:#FFFF00;border-color:#FFFF00">&#127991; Hot Dog Stand</button>
     </div>
   </div>
   <div class="control-row">
     <span class="control-label">State</span>
     <div class="pill-group" id="stateGroup">
-      <button class="pill" onclick="setState('default')">Default</button>
-      <button class="pill" onclick="setState('resuming')">Resuming</button>
-      <button class="pill" onclick="setState('incomplete')">Incomplete</button>
-      <button class="pill on-state" onclick="setState('complete')">Complete</button>
-      <button class="pill" onclick="setState('cc')">CC On</button>
+      <button class="pill" data-state="paused">Paused</button>
+      <button class="pill" data-state="watching">Watching</button>
+      <button class="pill" data-state="resuming">Resuming</button>
+      <button class="pill" data-state="incomplete">Incomplete</button>
+      <button class="pill on-state" data-state="complete">Complete</button>
+      <button class="pill" data-state="cc">CC On</button>
+      <button class="pill" data-state="loading">Loading</button>
+      <button class="pill" data-state="skip">Skip blocked</button>
+      <button class="pill" data-state="lost">Connection lost</button>
     </div>
   </div>
+  <div class="control-row">
+    <span class="control-label">Options</span>
+    <div class="pill-group" id="optGroup">
+      <button class="pill on-state" data-opt="header">Title and Exit</button>
+      <button class="pill on-state" data-opt="selfComplete">Mark complete</button>
+      <button class="pill" data-opt="narrow">Phone width</button>
+    </div>
+  </div>
+  <p class="control-note" id="stateNote"></p>
 </div>
 
 <!-- Player mockup -->
 <div id="player-root">
   <div class="p-inner">
-    <div class="p-hdr">
+    <div class="p-hdr" id="p-hdr">
       <span class="p-title">Introduction to Safety Management Systems</span>
-      <span class="p-tag">SCORM 1.2</span>
       <button class="p-exitbtn">&#x2715; Exit</button>
     </div>
     <p class="p-desc">A brief overview of safety management systems and their role in maintaining a safe work environment.</p>
-    <div class="p-vframe"><span class="p-vicon">&#9654;</span></div>
-    <div class="p-ctrls">
-      <div class="p-seek">
-        <div class="p-seek-fill"></div>
-        <div class="p-seek-thumb"></div>
-      </div>
-      <div class="p-row">
-        <button class="p-pbtn">&#9654;</button>
-        <button class="p-rwbtn">&#x2212;5</button>
-        <span class="p-time">8:42 / 12:15</span>
-        <span class="p-spacer"></span>
-        <button class="p-ccbtn" id="p-ccbtn">CC</button>
-        <select class="p-speed"><option>1x</option><option>1.25x</option><option>1.5x</option></select>
-        <button class="p-fbtn">&#9974; Fullscreen</button>
+    <div class="p-vframe" id="p-vframe">
+      <div class="p-scene"></div>
+      <div class="p-playicon" id="p-playicon">&#9654;</div>
+      <div class="p-caps" id="p-caps"><span>Every site starts with a hazard assessment.</span></div>
+      <div class="p-loading" id="p-loading"><div class="p-spin"></div><div class="p-loading-msg">Loading video&hellip;</div></div>
+      <div class="p-seekhint" id="p-seekhint">You can&rsquo;t skip ahead of the furthest point you&rsquo;ve watched</div>
+      <div class="p-ctrls" id="p-ctrls">
+        <div class="p-seek" id="p-seek">
+          <div class="p-seek-fill" id="p-seek-fill"></div>
+          <div class="p-seek-thumb" id="p-seek-thumb"></div>
+        </div>
+        <div class="p-row" id="p-row">
+          <button class="p-btn p-pbtn" id="p-pbtn">&#9654;</button>
+          <button class="p-btn p-rwbtn">&#x2212;5</button>
+          <span class="p-time" id="p-time">8:42 / 12:15</span>
+          <span class="p-vol">&#128266;</span>
+          <div class="p-progress" id="p-progress">
+            <span class="p-cstat">Watched <b id="p-watched">68%</b> of 98%</span>
+            <span class="p-pill" id="p-status">Incomplete</span>
+            <button class="p-sc" id="p-sc">&#10003; Mark complete</button>
+          </div>
+          <span class="p-gap"></span>
+          <button class="p-btn p-sq" id="p-ccbtn">CC</button>
+          <button class="p-btn p-sq">1x</button>
+          <button class="p-btn p-sq" title="Player theme">&#9676;</button>
+          <button class="p-btn p-sq" title="Fullscreen">&#9974;</button>
+        </div>
       </div>
     </div>
+    <div class="p-below" id="p-below"></div>
 
-    <div class="p-banner-incomplete" id="p-banner-incomplete">
+    <div class="p-banner warn" id="p-banner-incomplete">
       <span class="b-icon">&#9888;</span>
       <div style="flex:1;min-width:0">
-        <div class="b-inc-main">You haven't finished yet</div>
-        <div class="b-inc-sub">Rewind and watch the remaining sections to complete this course</div>
+        <div class="b-main">You haven't finished yet</div>
+        <div class="b-sub">Rewind and watch the remaining sections to complete this course</div>
       </div>
-      <button class="b-gapbtn">&#9664; Go to first gap</button>
+      <button class="b-btn b-gapbtn">&#9664; Go to first gap</button>
     </div>
-
-    <div class="p-banner-resuming" id="p-banner-resuming">
+    <div class="p-banner warn" id="p-banner-resuming">
       <span class="b-icon">&#9646;</span>
       <div>
-        <div class="b-resume-main">Progress restored</div>
-        <div class="b-resume-sub">Position 8:42 &mdash; 68% previously watched</div>
+        <div class="b-main">Progress restored</div>
+        <div class="b-sub">Position 8:42 &mdash; 68% previously watched</div>
       </div>
-      <button class="b-resumebtn">Resume &#9654;</button>
+      <button class="b-btn b-resumebtn">Resume &#9654;</button>
     </div>
-
-    <div class="p-stats">
-      <div class="p-stat"><span class="p-slbl">Watched</span><span class="p-sval" id="p-watched">68%</span></div>
-      <div class="p-stat"><span class="p-slbl">Needed</span><span class="p-sval">98%</span></div>
-      <div class="p-stat"><span class="p-slbl">Status</span><span class="p-sval" id="p-status">Incomplete</span></div>
-    </div>
-
-    <button class="p-selfcomplete" id="p-selfcomplete">&#10003; Mark as complete</button>
-
-    <div class="p-banner" id="p-banner-complete">
+    <div class="p-banner done" id="p-banner-complete">
       <span class="b-icon">&#10003;</span>
       <div>
         <div class="b-main">Completion recorded</div>
         <div class="b-sub">98% threshold reached &mdash; Learning Management System notified</div>
       </div>
     </div>
-
-    <div class="p-lmsrow">
-      <div class="p-dot ok" id="p-dot"></div>
-      <span class="p-dlbl">Learning Management System connected</span>
+    <div class="p-banner lost" id="p-banner-lost">
+      <span class="b-icon">&#9888;</span>
+      <div>
+        <div class="b-main">Learning Management System connection lost</div>
+        <div class="b-sub">Your progress is not being tracked. Please exit and relaunch the module.</div>
+      </div>
+    </div>
+    <div class="p-lmsrow" id="p-lmsrow">
+      <div class="p-dot"></div>
+      <span class="p-dlbl">Learning Management System connection lost</span>
     </div>
   </div>
 </div>
@@ -475,7 +398,7 @@ const THEMES = {
     '--text':'#1c2540','--muted':'#64748b','--accent':'#2563eb','--ab':'#3b82f6',
     '--watched':'#10b981','--watched-dim':'rgba(16,185,129,0.08)',
     '--exit':'#ef4444','--exit-bg':'rgba(239,68,68,0.08)','--exit-border':'rgba(239,68,68,0.25)',
-    '--bookmark':'#f59e0b','--bookmark-bg':'rgba(245,158,11,0.08)',
+    '--bookmark':'#b45309','--bookmark-bg':'rgba(180,83,9,0.08)',
     '--mono':'"Aptos","Segoe UI",system-ui,sans-serif','--sans':'"Aptos","Segoe UI",system-ui,sans-serif',
     '--hover':'#e8ebf5','--watched-border':'rgba(16,185,129,0.35)','--watched-sub':'rgba(16,185,129,0.6)',
     '--overlay-bg':'#ffffff','--overlay-border':'#dde2ed',
@@ -508,69 +431,119 @@ const THEMES = {
   }
 };
 
-let activeTheme = 'clean';
-let activeState = 'complete';
+// The seek bar sits over the video, so a dark "watched" colour is lightened, as in the player
+function onVideoColor(c) {
+  const m = /^#([0-9a-f]{6})$/i.exec(c);
+  if (!m) return c;
+  const n = parseInt(m[1], 16), rgb = [n >> 16, (n >> 8) & 255, n & 255];
+  if ((0.2126*rgb[0] + 0.7152*rgb[1] + 0.0722*rgb[2]) / 255 >= 0.45) return c;
+  return 'rgb(' + rgb.map(v => Math.round(v + (255 - v) * 0.5)).join(',') + ')';
+}
+
+// What each state looks like: watched %, playing position (%), watched stretches on the seek bar, and what shows
+// (play: the big play icon, which the player shows only until the learner first presses play)
+const STATES = {
+  paused:     { note: 'Before the learner presses play: the controls show and the play icon is in the middle.',
+                watched: 0, pos: 0, time: '0:00 / 12:15', segs: [], play: true },
+  watching:   { note: 'While the video plays the controls hide; moving the mouse over the video brings them back. Captions drop to the bottom.',
+                watched: 45, pos: 45, time: '5:31 / 12:15', segs: [[0,45]], playing: true, hidden: true, cc: true },
+  resuming:   { note: 'A returning learner: their position and progress are restored.',
+                watched: 68, pos: 71, time: '8:42 / 12:15', segs: [[0,22],[24,69],[73,79]], play: true, banners: ['resuming'] },
+  incomplete: { note: 'The learner reached the end without watching enough; the banner takes them to the first gap.',
+                watched: 71, pos: 100, time: '12:15 / 12:15', segs: [[0,22],[24,69],[73,100]], banners: ['incomplete'] },
+  complete:   { note: 'Watched enough: the status pill turns to Complete and Mark complete goes.',
+                watched: 100, pos: 100, time: '12:15 / 12:15', segs: [[0,100]], done: true, banners: ['complete'] },
+  cc:         { note: 'Captions on: they sit just above the controls while those show.',
+                watched: 45, pos: 45, time: '5:31 / 12:15', segs: [[0,45]], playing: true, cc: true },
+  loading:    { note: 'Waiting for the video (opening, buffering or seeking). After 10 s the message says it is still loading; if it can\'t load at all, an error replaces the spinner.',
+                watched: 0, pos: 0, time: '0:00 / 0:00', segs: [], loading: true },
+  skip:       { note: 'With "Don\'t let learners skip ahead" on: a skip past the furthest point watched stops there, with this message. Over the locked part of the seek bar the pointer shows "not allowed".',
+                watched: 35, pos: 35, time: '4:17 / 12:15', segs: [[0,35]], skip: true },
+  lost:       { note: 'The LMS stopped responding: the warning shows, and the LMS status line appears (it\'s hidden while connected).',
+                watched: 40, pos: 40, time: '4:54 / 12:15', segs: [[0,40]], banners: ['lost'], lms: true }
+};
+
+let activeTheme = 'clean', activeState = 'complete';
+const opts = { header: true, selfComplete: true, narrow: false };
+const $ = id => document.getElementById(id);
 
 function setTheme(name) {
   activeTheme = name;
-  const root = document.getElementById('player-root');
-  Object.entries(THEMES[name]).forEach(([k,v]) => root.style.setProperty(k,v));
-  document.querySelectorAll('#themeGroup .pill').forEach(b => b.classList.remove('on-theme'));
-  event.target.classList.add('on-theme');
-  applyState(activeState);
+  const root = $('player-root');
+  Object.entries(THEMES[name]).forEach(([k, v]) => root.style.setProperty(k, v));
+  document.querySelectorAll('#themeGroup .pill').forEach(b => b.classList.toggle('on-theme', b.dataset.theme === name));
+  applyState();
 }
 
-// Ctrl+click the THEME label to reveal the Hot Dog Stand
-document.querySelector('.controls-wrap').addEventListener('click', function(e) {
+function applyState() {
+  const s = STATES[activeState];
+  const root = $('player-root');
+  const vframe = $('p-vframe');
+  $('stateNote').textContent = s.note;
+  $('p-hdr').classList.toggle('off', !opts.header);
+  root.classList.toggle('narrow', opts.narrow);
+
+  // Progress: in the controls row, or below the video in a phone-width window
+  const progress = $('p-progress');
+  if (opts.narrow) $('p-below').appendChild(progress);
+  else $('p-row').insertBefore(progress, document.querySelector('.p-gap'));
+  $('p-watched').textContent = s.watched + '%';
+  $('p-watched').classList.toggle('done', !!s.done);
+  $('p-status').textContent = s.done ? 'Complete' : 'Incomplete';
+  $('p-status').classList.toggle('done', !!s.done);
+  $('p-sc').classList.toggle('off', !opts.selfComplete || !!s.done);
+
+  // Seek bar: watched stretches in the theme's colour (lightened over video when dark)
+  const clr = onVideoColor(getComputedStyle(root).getPropertyValue('--watched').trim());
+  const stops = s.segs.map(([a, b]) => `transparent ${a}%, ${clr} ${a}%, ${clr} ${b}%, transparent ${b}%`).join(', ');
+  $('p-seek-fill').style.background = stops ? `linear-gradient(90deg, ${stops})` : 'none';
+  $('p-seek-thumb').style.left = s.pos + '%';
+  $('p-seek').classList.toggle('blocked', !!s.skip);
+  $('p-time').textContent = s.time;
+
+  // Video area
+  vframe.classList.toggle('ctrl-hidden', !!s.hidden);
+  $('p-playicon').style.display = s.play ? '' : 'none';
+  $('p-pbtn').classList.toggle('playing', !!s.playing);
+  $('p-pbtn').innerHTML = s.playing ? '' : '&#9654;';
+  $('p-ccbtn').classList.toggle('active', !!s.cc);
+  $('p-caps').style.display = s.cc ? '' : 'none';
+  $('p-loading').style.display = s.loading ? '' : 'none';
+  $('p-seekhint').style.display = s.skip ? '' : 'none';
+  vframe.style.setProperty('--ctrl-h', $('p-ctrls').offsetHeight + 'px');
+
+  // Below the video
+  ['incomplete', 'resuming', 'complete', 'lost'].forEach(b =>
+    $('p-banner-' + b).classList.toggle('on', (s.banners || []).includes(b)));
+  $('p-lmsrow').classList.toggle('on', !!s.lms);
+}
+
+document.getElementById('themeGroup').addEventListener('click', e => {
+  const b = e.target.closest('[data-theme]'); if (b) setTheme(b.dataset.theme);
+});
+document.getElementById('stateGroup').addEventListener('click', e => {
+  const b = e.target.closest('[data-state]'); if (!b) return;
+  activeState = b.dataset.state;
+  document.querySelectorAll('#stateGroup .pill').forEach(p => p.classList.toggle('on-state', p === b));
+  applyState();
+});
+document.getElementById('optGroup').addEventListener('click', e => {
+  const b = e.target.closest('[data-opt]'); if (!b) return;
+  opts[b.dataset.opt] = !opts[b.dataset.opt];
+  b.classList.toggle('on-state', opts[b.dataset.opt]);
+  applyState();
+});
+// Ctrl+click anywhere in the controls to reveal the Hot Dog Stand
+document.querySelector('.controls-wrap').addEventListener('click', e => {
   if (e.ctrlKey) {
     const hd = document.querySelector('.hotdog-pill');
     if (hd) hd.style.display = hd.style.display === 'none' ? 'inline-flex' : 'none';
   }
 });
-
-function setState(s) {
-  activeState = s;
-  document.querySelectorAll('#stateGroup .pill').forEach(b => b.classList.remove('on-state'));
-  event.target.classList.add('on-state');
-  applyState(s);
-}
-
-function applyState(s) {
-  const bannerComplete   = document.getElementById('p-banner-complete');
-  const bannerResuming   = document.getElementById('p-banner-resuming');
-  const bannerIncomplete = document.getElementById('p-banner-incomplete');
-  const selfComplete     = document.getElementById('p-selfcomplete');
-  const watched          = document.getElementById('p-watched');
-  const status           = document.getElementById('p-status');
-  const ccbtn            = document.getElementById('p-ccbtn');
-  const dot              = document.getElementById('p-dot');
-  [bannerComplete, bannerResuming, bannerIncomplete].forEach(b => b.classList.remove('on'));
-  selfComplete.classList.remove('vis');
-  status.className = 'p-sval';
-  ccbtn.classList.remove('active');
-  dot.className = 'p-dot ok';
-
-  if (s === 'default') {
-    watched.textContent = '0%'; status.textContent = 'Incomplete';
-    selfComplete.classList.add('vis');
-  } else if (s === 'resuming') {
-    watched.textContent = '68%'; status.textContent = 'Incomplete';
-    bannerResuming.classList.add('on'); selfComplete.classList.add('vis');
-  } else if (s === 'incomplete') {
-    watched.textContent = '71%'; status.textContent = 'Incomplete';
-    bannerIncomplete.classList.add('on'); selfComplete.classList.add('vis');
-  } else if (s === 'complete') {
-    watched.textContent = '100%'; status.textContent = 'Complete';
-    status.classList.add('done'); bannerComplete.classList.add('on');
-  } else if (s === 'cc') {
-    watched.textContent = '45%'; status.textContent = 'Incomplete';
-    ccbtn.classList.add('active'); selfComplete.classList.add('vis');
-  }
-}
+new ResizeObserver(() => $('p-vframe').style.setProperty('--ctrl-h', $('p-ctrls').offsetHeight + 'px')).observe($('p-ctrls'));
 
 // Init: Clean theme, Complete state
 setTheme('clean');
-applyState('complete');
 </script>
 </body>
 </html>
