@@ -842,10 +842,24 @@
       <label for="courseDesc">Description <span class="caps-optional">optional</span></label>
       <textarea id="courseDesc" placeholder="A brief description of this course…" rows="3"></textarea>
     </div>
+    <label class="field-check">
+      <input type="checkbox" id="showHeader" checked/>
+      <div class="field-check-label">
+        <span class="field-check-title">Show the course title and Exit button above the video</span>
+        <span class="field-check-sub">Turn off when the LMS shows its own title and exit button (Cornerstone does). Learners then leave through the LMS, and their progress is still saved. With the acknowledgement on exit turned on, the Exit button stays, because that’s where the learner confirms it</span>
+      </div>
+    </label>
     <div class="field">
       <label for="thresholdSlider">Pass threshold — <span id="thresholdDisplay">100%</span> watched</label>
       <input type="range" id="thresholdSlider" min="1" max="100" value="100" style="width:100%;margin-top:4px;"/>
     </div>
+    <label class="field-check">
+      <input type="checkbox" id="preventSkip"/>
+      <div class="field-check-label">
+        <span class="field-check-title">Don’t let learners skip ahead</span>
+        <span class="field-check-sub">Learners can’t move past the furthest point they’ve watched, by dragging or clicking the seek bar or with the keyboard. They can still go back and rewatch. For clients who require the video to be watched from start to finish</span>
+      </div>
+    </label>
     <label class="field-check">
       <input type="checkbox" id="allowSelfComplete"/>
       <div class="field-check-label">
@@ -1636,6 +1650,8 @@ async function importPackage(zipFile) {
     if (sca > 0 && parseInt(selfCompleteAfterSlider.value, 10) !== sca) notes.push('The “Mark as complete” button was set to appear after ' + sca + '% watched, which isn’t below the pass threshold, so it’s now ' + selfCompleteAfterSlider.value + '%.');
     document.getElementById('ccDefaultOn').checked = g('cc-default-on') !== 'false';
     document.getElementById('autoplay').checked = g('autoplay') === 'true';
+    document.getElementById('showHeader').checked = g('show-header') !== 'false';
+    document.getElementById('preventSkip').checked = g('prevent-skip-ahead') === 'true';
     const ackEl = cfg.querySelector('acknowledgment');
     const ackOn = !!ackEl && ackEl.getAttribute('enabled') === 'true';
     document.getElementById('enableAck').checked = ackOn;
@@ -1711,7 +1727,7 @@ function escHTML(s){
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
     .replace(/"/g,'&quot;').replace(/`/g,'&#96;');
 }
-function buildPlayerHTML(title, videoFilename, vttContent, desc, threshold, allowSelfComplete, enableAck, ackText, ackBtnLabel, ccDefaultOn, links, theme, selfCompleteAfter, autoplay) {
+function buildPlayerHTML(title, videoFilename, vttContent, desc, threshold, allowSelfComplete, enableAck, ackText, ackBtnLabel, ccDefaultOn, links, theme, selfCompleteAfter, autoplay, showHeader, preventSkip) {
   links = links || [];
   title = escHTML(title);
   desc  = escHTML(desc||"");
@@ -1786,10 +1802,18 @@ html:has(:fullscreen){scrollbar-gutter:auto}
 body{background:var(--bg);color:var(--text);font-family:var(--sans);
   min-height:100vh;display:flex;flex-direction:column;align-items:center;
   justify-content:flex-start;padding:20px}
-.shell{width:100%;max-width:900px;display:flex;flex-direction:column;gap:0}
+/* The player grows with the window (or LMS frame) up to 1600px wide, but no taller than fits:
+   the 16:9 video stops where it would run past the bottom. --above is the space above the video
+   (title, description, padding), measured by the script; 640px keeps it usable in a very short frame */
+.shell{width:100%;max-width:clamp(640px,calc((100vh - var(--above,90px) - 22px) * 16 / 9),1600px);display:flex;flex-direction:column;gap:0}
 .hdr{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap}
 .hdr h1{font-size:1rem;font-weight:500;letter-spacing:.02em;flex:1;min-width:0;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Title and Exit can be turned off (show-header) when the LMS shows its own; with the
+   acknowledgement on, Exit stays because the learner confirms it there */
+.hdr.hdr-off{display:none}
+.hdr.exit-only h1{display:none}
+.hdr.exit-only .exitbtn{margin-left:auto}
 .course-desc{font-size:.8rem;color:var(--muted);margin-bottom:14px;line-height:1.6;}
 .tag{font-family:var(--mono);font-size:.6rem;color:var(--ab);
   background:var(--tag-bg);border:1px solid var(--tag-border);
@@ -1803,7 +1827,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--sans);
    the controls round their own corners instead */
 .vframe{background:#000;border-radius:8px;
   border:1px solid var(--border);position:relative;container-type:inline-size}
-video{display:block;width:100%;max-height:500px;object-fit:contain;background:#000;aspect-ratio:16/9;border-radius:7px}
+video{display:block;width:100%;object-fit:contain;background:#000;aspect-ratio:16/9;border-radius:7px}
 .shell:fullscreen,.shell:-webkit-full-screen,.shell:-moz-full-screen{
   max-width:none;width:100vw;height:100%;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
 .shell:fullscreen .vframe,.shell:-webkit-full-screen .vframe,.shell:-moz-full-screen .vframe{
@@ -2088,6 +2112,26 @@ select.speedsel.active{color:var(--active-clr);border-color:var(--active-border)
 .vframe .play-flash.pop{transform:translate(-50%,-50%) scale(1);opacity:1}
 .vframe .play-flash.idle{transform:translate(-50%,-50%) scale(1);opacity:1;
   transition:opacity .4s}
+/* "Can't skip ahead" message, just above the controls */
+.seekhint{position:absolute;left:50%;bottom:calc(var(--ctrl-h,90px) + 10px);transform:translateX(-50%);z-index:7;
+  background:rgba(0,0,0,.82);color:#fff;font-family:var(--sans);font-size:.8rem;line-height:1.4;
+  padding:6px 12px;border-radius:6px;max-width:92%;text-align:center;pointer-events:none;
+  opacity:0;transition:opacity .2s}
+.seekhint.on{opacity:1}
+/* Loading: a spinner and message in the middle of the video while it loads, buffers or seeks.
+   The play icon makes way for it */
+.vloading{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:6;
+  display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none;
+  opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s;max-width:90%;text-align:center;
+  background:rgba(0,0,0,.62);border-radius:12px;padding:16px 22px 14px}
+.vframe.loading .vloading{opacity:1;visibility:visible;transition:opacity .25s}
+.vframe.loading .play-flash{opacity:0}
+.vloading .spin{width:46px;height:46px;border-radius:50%;border:4px solid rgba(255,255,255,.25);
+  border-top-color:#fff;animation:vspin .9s linear infinite}
+.vloading-msg{font-family:var(--sans);font-size:.85rem;color:#fff;line-height:1.4}
+.vframe.load-error .vloading .spin{display:none}
+@keyframes vspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.vloading .spin{animation-duration:2.5s}}
 .ext-resources{margin-top:12px;border:1px solid var(--border);border-radius:7px;overflow:hidden}
 .ext-resources-hdr{display:flex;align-items:center;gap:8px;padding:10px 14px;
   background:var(--surface2);border-bottom:1px solid var(--border)}
@@ -2148,13 +2192,15 @@ select.speedsel.active{color:var(--active-clr);border-color:var(--active-border)
     </div>
   </div>
   <div class="overlay" id="ackOverlay"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="ackTitle"><div class="modal-title" id="ackTitle">Before you go</div><p class="ack-modal-body" id="ackModalBody">${ackText||'I confirm that I have watched this video and understand its content.'}</p><div class="modal-actions"><button class="mbtn mbtn-cancel" id="ackDeclineBtn">Cancel</button><button class="mbtn mbtn-exit" id="ackConfirmBtn">${ackBtnLabel||'Acknowledge'}</button></div></div></div>
-  <div class="hdr">
+  <div class="hdr${showHeader === false ? (enableAck ? ' exit-only' : ' hdr-off') : ''}" id="hdr">
     <h1>${title}</h1>
     <button class="exitbtn" id="exitBtn">&#x2715; Exit</button>
   </div>
   <p class="course-desc" id="coursedesc"${desc ? '' : ' style="display:none"'}>${desc}</p>
   <div class="vframe" id="vframe">
     <div class="play-flash" id="playFlash" aria-hidden="true">&#9654;</div>
+    <div class="seekhint" id="seekHint" role="status"></div>
+    <div class="vloading" id="vloading" role="status"><div class="spin" aria-hidden="true"></div><div class="vloading-msg" id="vloadingMsg"></div></div>
     <button class="fs-float" id="fsFloat">&#x2715; Exit fullscreen</button>
     <video id="vid" preload="metadata">
       <source src="${videoFilename}" type="video/mp4"/>
@@ -2394,6 +2440,8 @@ const CFG={
   ackBtnLabel:${jsLit(ackBtnLabelRaw)},
   ccDefaultOn:${ccDefaultOn?'true':'false'},
   autoplay:${autoplay?'true':'false'},
+  showHeader:${showHeader===false?'false':'true'},
+  preventSkip:${preventSkip?'true':'false'},
   theme:${jsLit(theme)},
   links:${jsLit(links)}
 };
@@ -2428,6 +2476,8 @@ function applyConfigToUI(){
   if(THEMES[startTh])applyTheme(startTh);
   else{document.querySelectorAll('.thopt').forEach(b=>b.classList.toggle('active',b.dataset.th===startTh));}
   // Title
+  const hdrEl=document.getElementById('hdr');
+  if(hdrEl){hdrEl.classList.toggle('exit-only',!CFG.showHeader&&CFG.enableAck);hdrEl.classList.toggle('hdr-off',!CFG.showHeader&&!CFG.enableAck);}
   if(CFG.title){document.title=CFG.title;const h=document.querySelector('.hdr h1');if(h)h.textContent=CFG.title;}
   // Description
   const descEl=document.getElementById('coursedesc');
@@ -2460,6 +2510,8 @@ const configReady=fetch('config.xml')
       const sca=g('self-complete-after');if(sca!==null){const n=parseFloat(sca);if(!isNaN(n))CFG.selfCompleteAfter=Math.max(0,Math.min(100,n))/100;}
       const ccd=g('cc-default-on');if(ccd!==null)CFG.ccDefaultOn=ccd==='true';
       const ap=g('autoplay');if(ap!==null)CFG.autoplay=ap==='true';
+      const sh=g('show-header');if(sh!==null)CFG.showHeader=sh!=='false';
+      const ps=g('prevent-skip-ahead');if(ps!==null)CFG.preventSkip=ps==='true';
       const ackEl=xdoc.querySelector('acknowledgment');
       if(ackEl){
         CFG.enableAck=ackEl.getAttribute('enabled')==='true';
@@ -2638,10 +2690,10 @@ vid.addEventListener('loadedmetadata',async ()=>{
   if(bm&&bm.buckets.length===buckets.length){
     for(let i=0;i<buckets.length;i++)buckets[i]=buckets[i]||bm.buckets[i];
     if(bm.time>1){
-      resumeTime=bm.time;
-      if(vid.paused)vid.currentTime=bm.time;
+      resumeTime=Math.min(bm.time,skipLimit());
+      if(vid.paused)vid.currentTime=resumeTime;
       const pct=pctOf(frac());
-      rsub.textContent='Position '+ft(bm.time)+' \u2014 '+pct+'% previously watched';
+      rsub.textContent='Position '+ft(resumeTime)+' \u2014 '+pct+'% previously watched';
       rb.classList.add('on');
     }
   }
@@ -2952,6 +3004,37 @@ vid.addEventListener('ended',()=>{
   }
 });
 
+// ── No skipping ahead (option) ───────────────────────────────────────────
+// The furthest point reached is the end of the unbroken watched stretch from the start, so it
+// carries over from earlier visits (it comes from the saved progress). Going back is always allowed
+function skipLimit(){
+  if(!CFG.preventSkip||!dur||!buckets.length)return Infinity;
+  const gap=buckets.indexOf(false);
+  // Just before the first unwatched slot: the slot the video is in counts as watched, so stopping
+  // on it would let each blocked try move the limit on a little
+  return gap<0?Infinity:Math.max(0,gap*GRAN-0.01);
+}
+let skipHintTimer=0;
+function showSkipHint(){
+  const el=document.getElementById('seekHint');
+  if(!el)return;
+  if(!el.classList.contains('on'))el.textContent='You can’t skip ahead of the furthest point you’ve watched';
+  el.classList.add('on');
+  clearTimeout(skipHintTimer);
+  skipHintTimer=setTimeout(()=>{el.classList.remove('on');el.textContent='';},2500);
+}
+// Where a seek to t may go: no further than the limit (or than where the video already is)
+function limitSkip(t){
+  const lim=Math.max(skipLimit(),vid.seeking?0:vid.currentTime);
+  if(t>lim+0.05){showSkipHint();return lim;}
+  return t;
+}
+// Safety net for seeks the player doesn't control (for example a phone's own fullscreen controls)
+vid.addEventListener('seeking',()=>{
+  const lim=skipLimit();
+  if(vid.currentTime>lim+0.02){vid.currentTime=lim;showSkipHint();}
+});
+
 let lastMarkTime=0, lastMarkWall=0;
 // Restart the fill from where the video is now (after a seek, a drag, or when playback starts)
 function resetMarkClock(){lastMarkTime=vid.currentTime;lastMarkWall=performance.now();}
@@ -3020,8 +3103,8 @@ function drawScrubFrame(source){
 }
 function seekTo(e){
   const r=sw.getBoundingClientRect();
-  const frac=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
-  if(dur)vid.currentTime=frac*dur;
+  let frac=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
+  if(dur){const t=limitSkip(frac*dur);frac=t/dur;vid.currentTime=t;}
   th.style.left=(frac*100)+'%';
   if(drag)positionScrubPrev(frac,r);
 }
@@ -3057,6 +3140,19 @@ sw.addEventListener('mousemove',e=>{
 sw.addEventListener('mouseleave',()=>{
   if(!drag&&scrubPrev)scrubPrev.classList.remove('on');
 });
+// No skipping ahead: over the part of the seek bar past the furthest point watched (where a click
+// or drag can't go), the pointer shows "not allowed"
+sw.addEventListener('pointermove',e=>{
+  if(e.pointerType!=='mouse')return;
+  let blocked=false;
+  if(dur&&CFG.preventSkip){
+    const r=sw.getBoundingClientRect();
+    const t=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*dur;
+    blocked=t>Math.max(skipLimit(),vid.seeking?0:vid.currentTime)+0.05;
+  }
+  sw.style.cursor=blocked?'not-allowed':'';
+});
+sw.addEventListener('pointerleave',()=>{if(!drag)sw.style.cursor='';});
 if(prevVid){
   prevVid.addEventListener('seeked',()=>{
     if(!drag)drawScrubFrame(prevVid);
@@ -3172,7 +3268,7 @@ SCORM.finish=function(){
 //    M = mute, C = captions, F = Fullscreen button, ? = list of shortcuts ──
 function seekBy(sec){
   if(!dur)return;
-  vid.currentTime=Math.max(0,Math.min(dur,vid.currentTime+sec));
+  vid.currentTime=Math.max(0,limitSkip(Math.min(dur,vid.currentTime+sec)));
   updateThumb();
 }
 document.addEventListener('keydown',e=>{
@@ -3227,7 +3323,7 @@ sw.addEventListener('keydown',e=>{
   else if(e.key==='PageDown')seekBy(-30);
   else if(e.key==='PageUp')seekBy(30);
   else if(e.key==='Home'){vid.currentTime=0;updateThumb();}
-  else if(e.key==='End'){vid.currentTime=dur;updateThumb();}
+  else if(e.key==='End'){vid.currentTime=limitSkip(dur);updateThumb();}
   else handled=false;
   if(handled){e.preventDefault();e.stopPropagation();}
 });
@@ -3480,6 +3576,52 @@ fetch('captions.vtt')
 // ── Click-to-play on video frame ───────────────────────────────────────────
 const vframe=document.getElementById('vframe');
 const playFlash=document.getElementById('playFlash');
+
+// ── Loading spinner ─────────────────────────────────────────────────────────
+// Shows while the video loads at the start, buffers during playback, or takes a moment to seek.
+// It waits a little before showing, so a quick load or seek doesn't flash it; after a long wait
+// the message says so. If the video can't be loaded at all, a message replaces the spinner.
+const vloadingMsg=document.getElementById('vloadingMsg');
+let loadShowTimer=0,loadSlowTimer=0,loadFailed=false;
+function showLoading(delay){
+  if(loadFailed||vframe.classList.contains('loading')||loadShowTimer)return;
+  loadShowTimer=setTimeout(()=>{
+    loadShowTimer=0;
+    vframe.classList.add('loading');
+    vloadingMsg.textContent='Loading video…';
+    clearTimeout(loadSlowTimer);
+    loadSlowTimer=setTimeout(()=>{vloadingMsg.textContent='Still loading… this can take a while on a slow connection';},10000);
+  },delay);
+}
+function hideLoading(){
+  if(loadFailed)return;
+  clearTimeout(loadShowTimer);loadShowTimer=0;
+  clearTimeout(loadSlowTimer);
+  if(vframe.classList.contains('loading')){vframe.classList.remove('loading');vloadingMsg.textContent='';}
+}
+function loadFailedMsg(){
+  if(loadFailed)return;
+  hideLoading();
+  loadFailed=true;
+  vframe.classList.add('loading','load-error');
+  vloadingMsg.textContent='The video couldn’t be loaded. Check your connection, then close and reopen the course.';
+}
+// Before the video's details arrive (at the start), and when playback or a seek has to wait for data
+if(vid.readyState<1)showLoading(300);
+vid.addEventListener('waiting',()=>showLoading(400));
+vid.addEventListener('seeking',()=>showLoading(400));
+['loadedmetadata','canplay','playing','seeked','pause'].forEach(ev=>vid.addEventListener(ev,()=>{
+  // A seek still in progress keeps the spinner (pause comes before some seeks finish)
+  if(ev==='pause'&&vid.seeking)return;
+  hideLoading();
+}));
+// With <source> children, a missing or unreachable file is reported on the source element
+vid.addEventListener('error',loadFailedMsg);
+const vidSrcEl=vid.querySelector('source');
+if(vidSrcEl)vidSrcEl.addEventListener('error',loadFailedMsg);
+// In case it failed before these listeners were added: by the page's load event the browser has
+// chosen the file, so "no source" with nothing loaded means it failed
+addEventListener('load',()=>{if(vid.networkState===3&&vid.readyState===0)loadFailedMsg();});
 // ── Controls over the video: show and hide ───────────────────────────────
 const ctrlsEl=vframe.querySelector('.controls');
 let ctrlTimer=0,lastPointerType='mouse';
@@ -3541,6 +3683,27 @@ if(window.ResizeObserver){
   [...progressHome.children].forEach(e=>ro.observe(e));
 }
 if(narrowMq){if(narrowMq.addEventListener)narrowMq.addEventListener('change',placeProgress);else narrowMq.addListener(placeProgress);}
+
+// Measures the space above the video so the CSS can size the player to fit the window's height
+function measureAbove(){
+  if(document.fullscreenElement||document.webkitFullscreenElement)return;
+  const top=Math.round(vframe.getBoundingClientRect().top+(window.scrollY||0));
+  const root=document.documentElement;
+  if(root.style.getPropertyValue('--above')!==top+'px')root.style.setProperty('--above',top+'px');
+}
+let aboveQueued=false;
+function queueMeasureAbove(){
+  if(aboveQueued)return;
+  aboveQueued=true;
+  requestAnimationFrame(()=>{aboveQueued=false;measureAbove();});
+}
+measureAbove();
+addEventListener('resize',queueMeasureAbove);
+if(window.ResizeObserver){
+  const aro=new ResizeObserver(queueMeasureAbove);
+  aro.observe(document.querySelector('.hdr'));
+  aro.observe(document.getElementById('coursedesc'));
+}
 
 vframe.addEventListener('click',e=>{
   if(e.target.closest('.controls')||e.target.closest('.fs-float'))return;
@@ -3636,7 +3799,7 @@ function buildManifest(title, hasCaptions, durationSecs, desc, idOverride) {
 }
 
 // ─── Build player config XML ──────────────────────────────────────────────
-function buildConfigXml(title, videoFilename, desc, threshold, allowSelfComplete, enableAck, ackText, ackBtnLabel, ccDefaultOn, links, theme, selfCompleteAfter, autoplay) {
+function buildConfigXml(title, videoFilename, desc, threshold, allowSelfComplete, enableAck, ackText, ackBtnLabel, ccDefaultOn, links, theme, selfCompleteAfter, autoplay, showHeader, preventSkip) {
   links = links || [];
   const x = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   const linksXml = links.length
@@ -3656,6 +3819,9 @@ function buildConfigXml(title, videoFilename, desc, threshold, allowSelfComplete
     self-complete-after - % watched before that button appears (0-99; 0 = from the start)
     cc-default-on       - true | false  (captions on by default)
     autoplay            - true | false  (start playing when the module opens, if the browser allows it)
+    show-header         - true | false  (course title and Exit button above the video; false when the
+                          LMS shows its own. Exit stays if the acknowledgement is enabled)
+    prevent-skip-ahead  - true | false  (learners can't move past the furthest point they've watched)
     acknowledgment      - enabled="true|false"; contains text and button-label children
     links               - External resource links shown below the player
 -->
@@ -3668,6 +3834,8 @@ function buildConfigXml(title, videoFilename, desc, threshold, allowSelfComplete
   <self-complete-after>${Math.round((selfCompleteAfter || 0) * 100)}</self-complete-after>
   <cc-default-on>${ccDefaultOn ? 'true' : 'false'}</cc-default-on>
   <autoplay>${autoplay ? 'true' : 'false'}</autoplay>
+  <show-header>${showHeader === false ? 'false' : 'true'}</show-header>
+  <prevent-skip-ahead>${preventSkip ? 'true' : 'false'}</prevent-skip-ahead>
   <acknowledgment enabled="${enableAck ? 'true' : 'false'}">
     <text>${x(ackText||'I confirm that I have watched this video and understand its content.')}</text>
     <button-label>${x(ackBtnLabel||'Acknowledge')}</button-label>
@@ -3779,6 +3947,8 @@ generateBtn.addEventListener('click', async () => {
   const selfCompleteAfter = Math.max(0, Math.min(99, parseInt(selfCompleteAfterSlider.value, 10) || 0)) / 100;
   const ccDefaultOn = document.getElementById('ccDefaultOn').checked;
   const autoplay = document.getElementById('autoplay').checked;
+  const showHeader = document.getElementById('showHeader').checked;
+  const preventSkip = document.getElementById('preventSkip').checked;
   const enableAck = document.getElementById('enableAck').checked;
   const ackText = document.getElementById('ackText').value.trim() || 'I confirm that I have watched this video and understand its content.';
   const ackBtnLabel = document.querySelector('input[name=ackBtn]:checked').value;
@@ -3820,10 +3990,10 @@ generateBtn.addEventListener('click', async () => {
     }
     const hasCaptions = !!vttText;
 
-    const playerHTML = buildPlayerHTML(title, 'video.mp4', vttText, desc, threshold, allowSelfComplete, enableAck, ackText, ackBtnLabel, ccDefaultOn, externalLinks, playerTheme, selfCompleteAfter, autoplay);
+    const playerHTML = buildPlayerHTML(title, 'video.mp4', vttText, desc, threshold, allowSelfComplete, enableAck, ackText, ackBtnLabel, ccDefaultOn, externalLinks, playerTheme, selfCompleteAfter, autoplay, showHeader, preventSkip);
     const keepImportedId = importedManifestId && document.getElementById('keepId').checked;
     const manifest = buildManifest(title, hasCaptions, durationSecs, desc, keepImportedId ? importedManifestId : null);
-    const configXml = buildConfigXml(title, 'video.mp4', desc, threshold, allowSelfComplete, enableAck, ackText, ackBtnLabel, ccDefaultOn, externalLinks, playerTheme, selfCompleteAfter, autoplay);
+    const configXml = buildConfigXml(title, 'video.mp4', desc, threshold, allowSelfComplete, enableAck, ackText, ackBtnLabel, ccDefaultOn, externalLinks, playerTheme, selfCompleteAfter, autoplay, showHeader, preventSkip);
 
     const entries = [
       { name: 'imsmanifest.xml', data: manifest },

@@ -10,7 +10,9 @@ A browser-based tool that wraps a video file into a SCORM 1.2 package ready to u
    2. **Captions** *(optional)* — a .vtt or .srt file (SRT is converted to VTT). **Preview and edit captions** lets you fix a cue's text or timing in place. **Show captions by default** decides whether they're on when the course opens.
    3. **Course details:**
       - **Course title** and **Description** — shown in the LMS course catalog and above the video.
+      - **Show the course title and Exit button above the video** — on by default. Turn it off when the LMS already shows them (Cornerstone does); the video then gets the space. Learners leave through the LMS, and their progress is still saved. If the acknowledgement on exit (below) is on, the Exit button stays, because the learner confirms the acknowledgement there.
       - **Pass threshold** — how much of the video the learner must watch to complete the course (default 100%). Skipped parts don't count.
+      - **Don't let learners skip ahead** — off by default. When on, learners can't move past the furthest point they've watched (by dragging or clicking the seek bar, or with the keyboard); they can still go back and rewatch. For clients who require the video to be watched from start to finish. Playback speed isn't limited.
       - **Allow learner to mark themselves complete** — shows a **Mark complete** button so the learner can complete before reaching the threshold. You can choose how much they must watch before the button appears.
       - **Start playing automatically** — plays when the course opens, from where the learner left off. Some browsers and LMSs block this; the learner then presses play as usual.
       - **Show acknowledgement on exit after completion** — a message (for example "I confirm that I have watched this video…") the learner must confirm, with a **Yes** or **Acknowledge** button, before the course closes.
@@ -31,7 +33,7 @@ Only packages made with this tool can be imported. Importing and rebuilding is a
 
 ## What the learner sees
 
-The course title and description, and the video. The playback controls sit over the bottom of the video and hide while it plays; moving the mouse over the video (or tapping it, or pressing Tab) brings them back. They include:
+The course title and Exit button (unless turned off), the description, and the video. The playback controls sit over the bottom of the video and hide while it plays; moving the mouse over the video (or tapping it, or pressing Tab) brings them back. They include:
 
 - play/pause, back 5 seconds, time, and volume
 - how much has been watched against the threshold ("Watched 40% of 90%"), the completion status, and the **Mark complete** button if allowed — in a narrow window these move just below the video
@@ -59,4 +61,4 @@ The **SCORM Test LMS** is a local test LMS (SCORM 1.2, SCORM 2004 and xAPI) for 
 
 - The builder runs entirely in your browser. Nothing is uploaded to any server.
 - Captions are not baked into the package — the player reads `captions.vtt` from the package folder at runtime. To add or update captions after packaging, just replace that file in the zip.
-- Package settings (completion threshold, self-complete, acknowledgement) can also be overridden after packaging by editing `config.xml` inside the zip.
+- Package settings (completion threshold, self-complete, acknowledgement, title and Exit button, skipping ahead) can also be overridden after packaging by editing `config.xml` inside the zip.
