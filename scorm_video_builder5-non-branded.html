@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  SCORM Video Packager - Version 4
+  SCORM Video Builder - Version 5
   ─────────────────────────────────────────────────────────────────────────────
   IMPORTANT: This tool must be downloaded and opened locally in your browser.
   It will NOT work correctly when viewed directly from a web server or shared
@@ -16,7 +16,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>SCORM Video Packager</title>
+<title>SCORM Video Builder</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&family=Syne:wght@400;500;600;700&display=swap');
 
@@ -682,6 +682,52 @@
   }
   .link-remove:hover { color: var(--red); background: var(--red-bg); }
 
+  .link-edit {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 0.9rem;
+    padding: 4px;
+    border-radius: 4px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .link-edit:hover { color: var(--accent); background: var(--accent-bg); }
+  .link-item-info { cursor: text; }
+
+  /* A link being edited: its title and URL become text boxes */
+  .link-item.editing { border-color: var(--accent); background: var(--surface); }
+  .link-edit-fields { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1.4fr; gap: 6px; }
+  .link-edit-fields input[type=text] {
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 5px 8px;
+    font-family: var(--display);
+    font-size: 0.8rem;
+    color: var(--text);
+    background: var(--surface);
+    outline: none;
+  }
+  .link-edit-fields input[type=text]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(42,92,245,0.1); }
+  .link-edit-fields input[type=text].invalid { border-color: var(--red); background: var(--red-bg); }
+  .link-edit-btn {
+    font-family: var(--display);
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text-mid);
+  }
+  .link-edit-btn.save { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
+  .link-edit-btn:hover { filter: brightness(0.96); }
+
   .link-drag-handle {
     color: var(--text-dim);
     cursor: grab;
@@ -709,7 +755,7 @@
 
 <div class="app">
   <header class="app-header">
-    <h1 class="app-title">SCORM Video Packager (Version 4)</h1>
+    <h1 class="app-title">SCORM Video Builder (Version 5)</h1>
     <p class="app-sub">SCORM 1.2 · <span id="subtitleThreshold">100%</span> watched threshold · Segment tracking</p>
     <p class="app-sub" style="color:var(--text-dim);margin-top:4px;">&#9432; For best results, <a id="selfDownload" href="#" style="color:var(--accent);text-decoration:underline;cursor:pointer;">save this page to your desktop</a> and open it directly in your browser.</p>
   </header>
@@ -849,8 +895,7 @@
       <label for="playerTheme">Player theme</label>
       <select id="playerTheme" style="width:100%;padding:7px 10px;background:var(--field-bg);border:1px solid var(--border);border-radius:6px;color:var(--text-main);font-size:.85rem;">
         <option value="techie">Techie (dark)</option>
-        <option value="bmcd" selected>Burns &amp; McDonnell</option>
-        <option value="clean">Clean (light)</option>
+        <option value="clean" selected>Clean (light)</option>
         <option value="a11y">Most Accessible (WCAG AA)</option>
       </select>
     </div>
@@ -1004,11 +1049,61 @@ let importedManifestId = null;  // course ID of the imported package, reused on 
 
 // ── External links ─────────────────────────────────────────────────────────
 let externalLinks = []; // [{title, url}, ...]
+// The link being edited, and what's typed into its boxes so far. Kept by object rather than
+// position, so removing or reordering other links while editing doesn't lose the edit
+let editingLink = null, linkDraft = null;
+
+// A URL without a scheme gets https:// in front, as when adding a link
+function normalizeLinkUrl(url) {
+  url = url.trim();
+  return url && !/^https?:\/\//i.test(url) ? 'https://' + url : url;
+}
+function startLinkEdit(link) {
+  editingLink = link;
+  linkDraft = { title: link.title, url: link.url };
+  renderLinks();
+  const ti = document.querySelector('.link-item.editing .link-edit-title');
+  if (ti) { ti.focus(); ti.select(); }
+}
+// After saving or cancelling, keyboard focus goes back to that link's edit button
+function focusLinkEditBtn(link) {
+  const item = document.querySelectorAll('.link-item')[externalLinks.indexOf(link)];
+  if (item && item.querySelector('.link-edit')) item.querySelector('.link-edit').focus();
+}
+function cancelLinkEdit() {
+  const link = editingLink;
+  editingLink = linkDraft = null;
+  renderLinks();
+  focusLinkEditBtn(link);
+}
+// Saves the link being edited. Returns false, and marks the empty box, if the title or URL is empty
+function saveLinkEdit() {
+  if (!editingLink) return true;
+  const title = linkDraft.title.trim(), url = normalizeLinkUrl(linkDraft.url);
+  if (!title || !url) {
+    const item = document.querySelector('.link-item.editing');
+    if (item) {
+      const bad = !title ? item.querySelector('.link-edit-title') : item.querySelector('.link-edit-url');
+      item.querySelector('.link-edit-title').classList.toggle('invalid', !title);
+      item.querySelector('.link-edit-url').classList.toggle('invalid', !url);
+      bad.focus();
+    }
+    return false;
+  }
+  const link = editingLink;
+  link.title = title;
+  link.url = url;
+  editingLink = linkDraft = null;
+  renderLinks();
+  focusLinkEditBtn(link);
+  return true;
+}
 
 function renderLinks() {
   const list = document.getElementById('linksList');
   const empty = document.getElementById('linksEmpty');
   list.querySelectorAll('.link-item').forEach(el => el.remove());
+  if (editingLink && !externalLinks.includes(editingLink)) editingLink = linkDraft = null;
   if (externalLinks.length === 0) {
     empty.style.display = '';
   } else {
@@ -1016,25 +1111,55 @@ function renderLinks() {
     externalLinks.forEach((link, i) => {
       const item = document.createElement('div');
       item.className = 'link-item';
-      item.draggable = true;
       item.dataset.index = i;
-      item.innerHTML =
-        '<span class="link-drag-handle" title="Drag to reorder">&#8942;&#8942;</span>' +
-        '<span class="link-item-icon">&#128279;</span>' +
-        '<div class="link-item-info">' +
-          '<div class="link-item-title">' + escPreview(link.title) + '</div>' +
-          '<div class="link-item-url">' + escPreview(link.url) + '</div>' +
-        '</div>' +
-        '<button class="link-remove" title="Remove">&#x2715;</button>';
 
-      item.querySelector('.link-remove').addEventListener('click', () => {
+      if (link === editingLink) {
+        item.classList.add('editing');
+        item.innerHTML =
+          '<div class="link-edit-fields">' +
+            '<input type="text" class="link-edit-title" aria-label="Link title" placeholder="Link title"/>' +
+            '<input type="text" class="link-edit-url" aria-label="URL" placeholder="https://…"/>' +
+          '</div>' +
+          '<button class="link-edit-btn save">Save</button>' +
+          '<button class="link-edit-btn cancel">Cancel</button>';
+        const ti = item.querySelector('.link-edit-title'), ui = item.querySelector('.link-edit-url');
+        ti.value = linkDraft.title;
+        ui.value = linkDraft.url;
+        ti.addEventListener('input', () => { linkDraft.title = ti.value; ti.classList.remove('invalid'); });
+        ui.addEventListener('input', () => { linkDraft.url = ui.value; ui.classList.remove('invalid'); });
+        [ti, ui].forEach(inp => inp.addEventListener('keydown', e => {
+          if (e.key === 'Enter') { e.preventDefault(); saveLinkEdit(); }
+          else if (e.key === 'Escape') { e.preventDefault(); cancelLinkEdit(); }
+        }));
+        item.querySelector('.save').addEventListener('click', saveLinkEdit);
+        item.querySelector('.cancel').addEventListener('click', cancelLinkEdit);
+      } else {
+        item.draggable = true;
+        item.innerHTML =
+          '<span class="link-drag-handle" title="Drag to reorder">&#8942;&#8942;</span>' +
+          '<span class="link-item-icon">&#128279;</span>' +
+          '<div class="link-item-info" title="Click to edit">' +
+            '<div class="link-item-title">' + escPreview(link.title) + '</div>' +
+            '<div class="link-item-url">' + escPreview(link.url) + '</div>' +
+          '</div>' +
+          '<button class="link-edit" title="Edit" aria-label="Edit link ' + escPreview(link.title) + '">&#9998;</button>' +
+          '<button class="link-remove" title="Remove" aria-label="Remove link ' + escPreview(link.title) + '">&#x2715;</button>';
+        item.querySelector('.link-edit').addEventListener('click', () => startLinkEdit(link));
+        item.querySelector('.link-item-info').addEventListener('click', () => startLinkEdit(link));
+      }
+
+      if (item.querySelector('.link-remove')) item.querySelector('.link-remove').addEventListener('click', () => {
         externalLinks.splice(i, 1);
         renderLinks();
       });
 
+      // Only link drags reorder; text dragged from or to a text box is left to the browser
+      const LINK_DRAG = 'application/x-scorm-link-index';
+      const isLinkDrag = e => [...e.dataTransfer.types].includes(LINK_DRAG);
       item.addEventListener('dragstart', e => {
+        if (e.target !== item) return;
         e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', i);
+        e.dataTransfer.setData(LINK_DRAG, String(i));
         setTimeout(() => item.classList.add('dragging'), 0);
       });
       item.addEventListener('dragend', () => {
@@ -1044,6 +1169,7 @@ function renderLinks() {
         });
       });
       item.addEventListener('dragover', e => {
+        if (!isLinkDrag(e)) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = 'move';
         list.querySelectorAll('.link-item').forEach(el => {
@@ -1057,11 +1183,12 @@ function renderLinks() {
         item.classList.remove('drag-over-above', 'drag-over-below');
       });
       item.addEventListener('drop', e => {
+        if (!isLinkDrag(e)) return;
         e.preventDefault();
         item.classList.remove('drag-over-above', 'drag-over-below');
-        const fromIdx = parseInt(e.dataTransfer.getData('text/plain'), 10);
+        const fromIdx = parseInt(e.dataTransfer.getData(LINK_DRAG), 10);
         const toIdx   = parseInt(item.dataset.index, 10);
-        if (fromIdx === toIdx) return;
+        if (isNaN(fromIdx) || fromIdx === toIdx) return;
         const rect = item.getBoundingClientRect();
         const mid  = rect.top + rect.height / 2;
         const insertAfter = e.clientY >= mid;
@@ -1081,9 +1208,8 @@ document.getElementById('addLinkBtn').addEventListener('click', () => {
   const titleEl = document.getElementById('linkTitle');
   const urlEl   = document.getElementById('linkUrl');
   const title = titleEl.value.trim();
-  let url     = urlEl.value.trim();
+  const url   = normalizeLinkUrl(urlEl.value);
   if (!title || !url) { alert('Please enter both a title and a URL.'); return; }
-  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
   externalLinks.push({ title, url });
   titleEl.value = '';
   urlEl.value   = '';
@@ -1469,7 +1595,7 @@ async function importPackage(zipFile) {
     if (!manifestPath) throw new Error('No imsmanifest.xml found, so this isn’t a SCORM package.');
     const prefix = manifestPath.slice(0, -'imsmanifest.xml'.length);
     const has = n => zip.names.includes(prefix + n);
-    if (!has('config.xml') || !has('index.html')) throw new Error('This SCORM package wasn’t made with the SCORM Video Packager, so it can’t be imported.');
+    if (!has('config.xml') || !has('index.html')) throw new Error('This SCORM package wasn’t made with the SCORM Video Builder, so it can’t be imported.');
 
     const readText = async n => (await zip.getBlob(prefix + n)).text();
     const cfg = new DOMParser().parseFromString(await readText('config.xml'), 'application/xml');
@@ -1595,23 +1721,7 @@ function buildPlayerHTML(title, videoFilename, vttContent, desc, threshold, allo
   ackBtnLabel = escHTML(ackBtnLabelRaw);
   // JSON for embedding in the player's script block: escape "<" so a closing script tag in the text can't end it
   const jsLit = v => JSON.stringify(v).replace(/</g, '\\u003c');
-  const themeCss = theme === 'bmcd' ?
-`:root{
-  --bg:#001225;--surface:#002D59;--surface2:#003575;--border:rgba(0,73,205,0.35);
-  --text:#E8F4FF;--muted:#80D3FF;--accent:#0049CD;--ab:#80D3FF;
-  --watched:#E6F001;--watched-dim:rgba(230,240,1,0.10);
-  --exit:#f87171;--exit-bg:rgba(248,113,113,0.1);--exit-border:rgba(248,113,113,0.3);
-  --bookmark:#80D3FF;--bookmark-bg:rgba(128,211,255,0.1);
-  --mono:'Aptos','Segoe UI',system-ui,sans-serif;--sans:'Aptos','Segoe UI',system-ui,sans-serif;
-  --hover:#003f8a;--watched-border:rgba(230,240,1,0.45);--watched-sub:rgba(230,240,1,0.6);
-  --overlay-bg:#001e4a;--overlay-border:rgba(0,73,205,0.5);
-  --tag-bg:rgba(0,73,205,0.15);--tag-border:rgba(0,73,205,0.35);
-  --active-clr:#80D3FF;--active-bg:rgba(128,211,255,0.08);--active-border:rgba(128,211,255,0.5);
-  --sc-clr:#E6F001;--sc-bg:rgba(230,240,1,0.1);--sc-border:rgba(230,240,1,0.35);--sc-hover-bg:rgba(230,240,1,0.18);--sc-hover-border:rgba(230,240,1,0.6);
-  --exitbtn-clr:#E6F001;--exitbtn-bg:rgba(230,240,1,0.12);--exitbtn-border:rgba(230,240,1,0.5);--exitbtn-shadow:rgba(230,240,1,0.2);
-  --watched-num:#E6F001;
-  --warn-clr:#80D3FF;--warn-bg:rgba(128,211,255,0.08);--warn-border:rgba(128,211,255,0.35);--warn-sub:rgba(128,211,255,0.65)
-}` : theme === 'clean' ?
+  const themeCss = theme === 'clean' ?
 `:root{
   --bg:#f4f6fb;--surface:#ffffff;--surface2:#eef0f7;--border:#dde2ed;
   --text:#1c2540;--muted:#64748b;--accent:#2563eb;--ab:#3b82f6;
@@ -1689,9 +1799,11 @@ body{background:var(--bg);color:var(--text);font-family:var(--sans);
   font-weight:600;transition:background .15s,border-color .15s,box-shadow .15s;
   flex-shrink:0;letter-spacing:.04em;box-shadow:none}
 .exitbtn:hover{filter:brightness(1.15);box-shadow:0 0 12px var(--exitbtn-shadow)}
-.vframe{background:#000;border-radius:8px 8px 0 0;overflow:hidden;
-  border:1px solid var(--border);border-bottom:none;position:relative}
-video{display:block;width:100%;max-height:500px;object-fit:contain;background:#000;aspect-ratio:16/9}
+/* Not clipped (overflow visible), so the Theme menu can open above a small video; the video and
+   the controls round their own corners instead */
+.vframe{background:#000;border-radius:8px;
+  border:1px solid var(--border);position:relative;container-type:inline-size}
+video{display:block;width:100%;max-height:500px;object-fit:contain;background:#000;aspect-ratio:16/9;border-radius:7px}
 .shell:fullscreen,.shell:-webkit-full-screen,.shell:-moz-full-screen{
   max-width:none;width:100vw;height:100%;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
 .shell:fullscreen .vframe,.shell:-webkit-full-screen .vframe,.shell:-moz-full-screen .vframe{
@@ -1710,9 +1822,23 @@ video{display:block;width:100%;max-height:500px;object-fit:contain;background:#0
 .fs-float:hover{background:rgba(0,0,0,.8)}
 .shell.fs-video-only .fs-float{display:block}
 .shell.fs-video-only.show-float .fs-float{opacity:1;pointer-events:auto}
-.controls{background:var(--surface);border:1px solid var(--border);
-  border-top:none;border-radius:0 0 8px 8px;padding:14px 16px 16px;
-  display:flex;flex-direction:column;gap:12px}
+/* The controls sit over the bottom of the video on a dark fade. They show while the pointer is over
+   the video (and hide after 2.5 s without movement during playback), while paused, and while they
+   have keyboard focus; hidden, they're only faded out, so keyboard and screen reader users still reach them */
+.controls{position:absolute;left:0;right:0;bottom:0;z-index:6;
+  background:linear-gradient(to bottom,rgba(0,0,0,0),rgba(0,0,0,.45) 35%,rgba(0,0,0,.75));
+  border-radius:0 0 7px 7px;padding:30px 14px 12px;
+  display:flex;flex-direction:column;gap:10px;transition:opacity .25s}
+.vframe.ctrl-hidden .controls{opacity:0;pointer-events:none}
+.vframe.ctrl-hidden{cursor:none}
+.shell.fs-video-only .vframe .controls{display:none}
+/* Captions, drawn by the player so they can move up above the controls while those show */
+.caps{position:absolute;left:4%;right:4%;bottom:5%;z-index:4;text-align:center;pointer-events:none;
+  font-family:var(--sans);font-size:clamp(14px,3.1cqw,40px);line-height:1.4;transition:bottom .25s}
+.vframe:not(.ctrl-hidden) .caps{bottom:calc(var(--ctrl-h,90px) + 6px)}
+.shell.fs-video-only .vframe .caps{bottom:5%}
+.caps .cue{display:inline;background:rgba(0,0,0,.75);color:#fff;padding:.08em .45em;border-radius:4px;
+  white-space:pre-line;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .seekwrap{position:relative;height:10px;background:var(--surface2);
   border-radius:5px;cursor:pointer;overflow:visible}
 .seekcanvas{position:absolute;inset:0;width:100%;height:100%;
@@ -1729,8 +1855,9 @@ video{display:block;width:100%;max-height:500px;object-fit:contain;background:#0
   pointer-events:none;transform:translateX(-50%);display:none;
   box-shadow:0 4px 20px rgba(0,0,0,.6);z-index:10;clip-path:inset(0 round 6px)}
 .scrub-prev.on{display:block}
-.crow{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-width:0}
-.crow-gap{flex:1}
+/* If everything doesn't fit on one line, the right-hand group wraps onto a second */
+.crow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;row-gap:8px;min-width:0}
+.crow-gap{flex:1 1 0;min-width:0}
 .crow button{white-space:nowrap}
 .pbtn{width:38px;height:38px;background:var(--surface2);border:1px solid var(--border);
   color:var(--text);border-radius:50%;display:flex;align-items:center;
@@ -1785,36 +1912,64 @@ select.speedsel{background:var(--surface2);border:1px solid var(--border);
   -webkit-appearance:none;appearance:none}
 select.speedsel:focus{border-color:var(--accent)}
 select.speedsel.active{color:var(--active-clr);border-color:var(--active-border);background:var(--active-bg)}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;
-  background:var(--border);border:1px solid var(--border);border-radius:7px;
-  overflow:hidden;margin-top:10px}
-.stat{background:var(--surface);padding:12px 14px;display:flex;flex-direction:column;gap:3px}
-.slbl{font-family:var(--mono);font-size:.58rem;color:var(--muted);
-  text-transform:uppercase;letter-spacing:.1em}
-.sval{font-family:var(--mono);font-size:1.2rem;font-weight:500;
-  color:var(--text);transition:color .3s}
-.sval.done{color:var(--watched)}
-#pw{color:var(--watched-num)}
-/* Phones and narrow windows: the controls don't fit on one line, so CC, speed, Theme and
-   Fullscreen move to a second line, and the stats get a little tighter so "Incomplete" fits */
+/* Progress, in the controls row ("Watched 50% of 100%", a status pill, and "Mark complete" when
+   allowed); in narrow windows the player moves it under the video (#belowbar) */
+.progress{display:flex;align-items:center;gap:6px;min-width:0}
+.cstat{font-family:var(--sans);font-size:.75rem;color:var(--muted);white-space:nowrap}
+.cstat .sval{color:var(--text);font-weight:600;transition:color .3s}
+.cstat .sval.done{color:var(--watched-num)}
+#sv{font-family:var(--sans);font-size:.66rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
+  padding:3px 9px;border-radius:999px;border:1px solid var(--border);color:var(--muted);white-space:nowrap;transition:color .3s}
+#sv.done{color:var(--watched-num);border-color:var(--watched-border)}
+#sv.done::before{content:'✓ '}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.belowbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.belowbar:empty{display:none}
+.belowbar .progress{flex-wrap:wrap}
+/* Controls over the video: light on dark in every theme */
+.controls .pbtn,.controls .rwbtn,.controls .fbtn,.controls .ccbtn,.controls .themebtn,.controls select.speedsel{
+  background:rgba(0,0,0,.45);border-color:rgba(255,255,255,.22);color:#fff}
+.controls .pbtn:hover,.controls .rwbtn:hover,.controls .fbtn:hover,.controls .ccbtn:hover,.controls .themebtn:hover,.controls select.speedsel:hover{
+  background:rgba(255,255,255,.22);color:#fff}
+.controls .ccbtn.active,.controls select.speedsel.active{background:rgba(255,255,255,.3);border-color:#fff;color:#fff}
+.controls select.speedsel option{background:#fff;color:#111}
+.controls .timedisp,.controls .vicon{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.controls .seekwrap{background:rgba(255,255,255,.3)}
+.controls .thumb{background:#fff}
+.controls input[type=range].vslider{background:rgba(255,255,255,.35)}
+.controls input[type=range].vslider::-webkit-slider-thumb{background:#fff}
+.controls button:focus-visible,.controls select:focus-visible,.controls input:focus-visible,.controls .seekwrap:focus-visible{outline-color:#fff}
+.controls .thpop button:focus-visible{outline-color:var(--ab)}
+/* Progress over the video: theme colours mixed halfway with white, so they read on dark video */
+.controls .cstat{color:rgba(255,255,255,.8);text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.controls .cstat .sval{color:#fff}
+.controls .cstat .sval.done,.controls #sv.done{color:#fff;color:color-mix(in srgb,var(--watched) 55%,#fff)}
+.controls #sv{background:rgba(0,0,0,.45);border-color:rgba(255,255,255,.3);color:rgba(255,255,255,.85)}
+.controls #sv.done{border-color:currentColor}
+.controls .selfcomplete{background:rgba(0,0,0,.45);color:#fff;color:color-mix(in srgb,var(--sc-clr) 55%,#fff);border-color:currentColor}
+.controls .selfcomplete:hover{background:rgba(255,255,255,.2)}
+/* To keep the row short, Theme and Fullscreen show only their icons (their names are in their
+   tooltips and labels), and the volume slider opens when the speaker button is hovered or focused */
+.controls .blbl{display:none}
+.vrow input[type=range].vslider{width:0;opacity:0;transition:width .2s,opacity .2s}
+.vrow:hover input[type=range].vslider,.vrow:focus-within input[type=range].vslider{width:70px;opacity:1}
+/* Phones and narrow windows: the controls are over a small video, so they're kept to one line where
+   possible: the progress goes under the video (moved there by the player), and the volume slider is
+   left out (the speaker button still mutes; phones have volume buttons). If they still don't fit,
+   the right-hand group wraps onto a second line */
 @media (max-width:680px){
   body{padding:12px}
-  .crow{flex-wrap:wrap;row-gap:10px}
-  .crow-gap{flex-basis:100%;height:0}
-  .stat{padding:10px;min-width:0}
-  .sval{font-size:1rem}
+  .crow{row-gap:8px;gap:6px}
+  .controls input[type=range].vslider{display:none}
+  .controls .pbtn{width:34px;height:34px}
+  .controls .rwbtn{width:30px;height:30px}
+  .controls .fbtn,.controls .themebtn,.controls .ccbtn{padding:6px 8px}
 }
-/* Small phones: tighter controls so each group stays on one line, and the Status column
-   takes the width "Incomplete" needs */
+/* Small phones: tighter controls so each group stays on one line */
 @media (max-width:400px){
-  .controls{padding:12px}
-  .crow{gap:6px}
-  .fbtn{padding:6px 8px}
-  .ccbtn,.themebtn{padding:6px 7px}
-  input[type=range].vslider{width:56px}
-  .stats{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
-  .stat{padding:8px}
-  .slbl{letter-spacing:.04em}
+  .controls{padding:22px 10px 8px}
+  .crow{gap:5px}
+  .controls .fbtn,.controls .themebtn,.controls .ccbtn{padding:5px 7px}
 }
 .banner{display:none;align-items:center;gap:12px;
   background:var(--watched-dim);border:1px solid var(--watched-border);
@@ -1846,14 +2001,17 @@ select.speedsel.active{color:var(--active-clr);border-color:var(--active-border)
   color:var(--bookmark);border-radius:5px;padding:4px 12px;font-size:.72rem;
   cursor:pointer;font-family:var(--sans);transition:background .15s;white-space:nowrap}
 .rbtn:hover{background:rgba(250,204,21,.25)}
-.selfcomplete{display:none;width:100%;margin-top:10px;
+.selfcomplete{display:none;
   background:var(--sc-bg);border:1px solid var(--sc-border);
-  color:var(--sc-clr);border-radius:7px;padding:10px 16px;font-size:.82rem;
-  cursor:pointer;font-family:var(--sans);font-weight:500;transition:background .15s,border-color .15s;
-  letter-spacing:.02em;text-align:center}
+  color:var(--sc-clr);border-radius:6px;padding:6px 12px;font-size:.75rem;
+  cursor:pointer;font-family:var(--sans);font-weight:600;transition:background .15s,border-color .15s;
+  letter-spacing:.02em;white-space:nowrap}
 .selfcomplete:hover{background:var(--sc-hover-bg);border-color:var(--sc-hover-border)}
-.selfcomplete.visible{display:block}
-.lmsrow{display:flex;align-items:center;gap:7px;margin-top:8px}
+.selfcomplete.visible{display:inline-block}
+/* The LMS status line only shows when something needs the learner's attention: no LMS, a lost
+   connection, or after Exit ("you may close this window"). While connected it stays hidden */
+.lmsrow{display:none;align-items:center;gap:7px;margin-top:8px}
+.lmsrow.on{display:flex}
 .warnbanner{display:none;align-items:center;gap:12px;
   background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.4);
   border-radius:7px;padding:12px 16px;margin-top:8px}
@@ -2005,45 +2163,51 @@ select.speedsel.active{color:var(--active-clr);border-color:var(--active-border)
     <video id="prevVid" preload="metadata" muted style="display:none">
       <source src="${videoFilename}" type="video/mp4"/>
     </video>
-  </div>
-  <div class="controls">
-    <div class="seekwrap" id="sw" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="0:00">
-      <canvas id="sc" class="seekcanvas" aria-hidden="true"></canvas>
-      <div class="thumb" id="th" aria-hidden="true"></div>
-      <div class="seek-tooltip" id="seekTip" aria-hidden="true">0:00</div>
-      <canvas id="scrubPrev" class="scrub-prev" width="192" height="108" aria-hidden="true"></canvas>
-    </div>
-    <div class="crow">
-      <button class="pbtn" id="pb" aria-label="Play">&#9654;</button>
-      <button class="rwbtn" id="rwb" title="Rewind 5 seconds" aria-label="Rewind 5 seconds">&#x2212;5</button>
-      <span class="timedisp" id="td">0:00 / 0:00</span>
-      <div class="vrow">
-        <button class="vicon" id="mb" aria-label="Mute" title="Mute (M)" aria-keyshortcuts="M">&#128266;</button>
-        <input type="range" class="vslider" id="vs" min="0" max="1" step="0.05" value="1" aria-label="Volume"/>
+    <div class="caps" id="caps" aria-hidden="true"></div>
+    <div class="controls">
+      <div class="seekwrap" id="sw" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="0:00">
+        <canvas id="sc" class="seekcanvas" aria-hidden="true"></canvas>
+        <div class="thumb" id="th" aria-hidden="true"></div>
+        <div class="seek-tooltip" id="seekTip" aria-hidden="true">0:00</div>
+        <canvas id="scrubPrev" class="scrub-prev" width="192" height="108" aria-hidden="true"></canvas>
       </div>
-      <span class="crow-gap"></span>
-      <button class="ccbtn" id="ccbtn" style="display:none" aria-label="Captions" aria-pressed="false" title="Captions (C)" aria-keyshortcuts="C">CC</button>
-      <select class="speedsel" id="speedsel" title="Playback speed" aria-label="Playback speed">
-        <option value="1" selected>1x</option>
-        <option value="1.25">1.25x</option>
-        <option value="1.5">1.5x</option>
-        <option value="2">2x</option>
-      </select>
-      <div style="position:relative" id="themeWrap">
-        <button class="themebtn" id="themeBtn" onclick="toggleThemePop(event)">&#9676; Theme</button>
-        <div class="thpop" id="thpop">
-          <div class="thpop-lbl">Player theme</div>
-          <button class="thopt" data-th="bmcd" onclick="applyTheme('bmcd')"><span class="thdot" style="background:#0049CD"></span>Burns &amp; McDonnell</button>
-          <button class="thopt" data-th="a11y" onclick="applyTheme('a11y')"><span class="thdot" style="background:#0050b3"></span>Most Accessible</button>
-          <button class="thopt" data-th="clean" onclick="applyTheme('clean')"><span class="thdot" style="background:#2563eb"></span>Clean (light)</button>
-          <button class="thopt" data-th="techie" onclick="applyTheme('techie')"><span class="thdot" style="background:#5b6af0"></span>Techie (dark)</button>
-          <div class="hotdog-sep" style="display:none;border:none;border-top:1px solid var(--overlay-border);margin:5px 0"></div>
-          <button class="thopt hotdog-opt" data-th="hotdog" onclick="applyTheme('hotdog')" style="display:none"><span class="thdot" style="background:#FF0000;outline:1.5px solid #FFFF00;outline-offset:1px"></span>&#127991; Hot Dog Stand</button>
+      <div class="crow">
+        <button class="pbtn" id="pb" aria-label="Play">&#9654;</button>
+        <button class="rwbtn" id="rwb" title="Rewind 5 seconds" aria-label="Rewind 5 seconds">&#x2212;5</button>
+        <span class="timedisp" id="td">0:00 / 0:00</span>
+        <div class="vrow">
+          <button class="vicon" id="mb" aria-label="Mute" title="Mute (M)" aria-keyshortcuts="M">&#128266;</button>
+          <input type="range" class="vslider" id="vs" min="0" max="1" step="0.05" value="1" aria-label="Volume"/>
         </div>
+        <div class="progress" id="progressGroup">
+          <span class="cstat">Watched <span class="sval" id="pw">0%</span> of <span id="nd">${Math.round(threshold * 100)}%</span><span class="vh" id="ndLbl">${allowSelfComplete ? ', completes automatically at that point' : ' needed'}</span></span>
+          <span class="sval" id="sv">Incomplete</span>
+          <button class="selfcomplete" id="selfCompleteBtn">&#10003; Mark complete</button>
+        </div>
+        <span class="crow-gap"></span>
+        <button class="ccbtn" id="ccbtn" style="display:none" aria-label="Captions" aria-pressed="false" title="Captions (C)" aria-keyshortcuts="C">CC</button>
+        <select class="speedsel" id="speedsel" title="Playback speed" aria-label="Playback speed">
+          <option value="1" selected>1x</option>
+          <option value="1.25">1.25x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2x</option>
+        </select>
+        <div style="position:relative" id="themeWrap">
+          <button class="themebtn" id="themeBtn" onclick="toggleThemePop(event)" aria-label="Theme" title="Player theme">&#9676;<span class="blbl"> Theme</span></button>
+          <div class="thpop" id="thpop">
+            <div class="thpop-lbl">Player theme</div>
+            <button class="thopt" data-th="a11y" onclick="applyTheme('a11y')"><span class="thdot" style="background:#0050b3"></span>Most Accessible</button>
+            <button class="thopt" data-th="clean" onclick="applyTheme('clean')"><span class="thdot" style="background:#2563eb"></span>Clean (light)</button>
+            <button class="thopt" data-th="techie" onclick="applyTheme('techie')"><span class="thdot" style="background:#5b6af0"></span>Techie (dark)</button>
+            <div class="hotdog-sep" style="display:none;border:none;border-top:1px solid var(--overlay-border);margin:5px 0"></div>
+            <button class="thopt hotdog-opt" data-th="hotdog" onclick="applyTheme('hotdog')" style="display:none"><span class="thdot" style="background:#FF0000;outline:1.5px solid #FFFF00;outline-offset:1px"></span>&#127991; Hot Dog Stand</button>
+          </div>
+        </div>
+        <button class="fbtn" id="fsb" aria-label="Fullscreen" aria-keyshortcuts="F">&#9974;<span class="blbl"> Fullscreen</span></button>
       </div>
-      <button class="fbtn" id="fsb" aria-keyshortcuts="F">&#9974; Fullscreen</button>
     </div>
   </div>
+  <div class="belowbar" id="belowbar"></div>
   <div class="incompletebanner" id="xb">
     <span class="xico">&#9888;</span>
     <div style="flex:1;min-width:0;">
@@ -2059,12 +2223,6 @@ select.speedsel.active{color:var(--active-clr);border-color:var(--active-border)
       <div class="rsub" id="rsub">Resuming from saved position</div>
     </div>
     <button class="rbtn" id="resumeBtn">Resume &#9654;</button>
-  </div>
-  <button class="selfcomplete" id="selfCompleteBtn">&#10003; Mark as complete</button>
-  <div class="stats">
-    <div class="stat"><span class="slbl">Watched</span><span class="sval" id="pw">0%</span></div>
-    <div class="stat"><span class="slbl" id="ndLbl">${allowSelfComplete ? 'Autocompletes at' : 'Needed'}</span><span class="sval" id="nd">${Math.round(threshold * 100)}%</span></div>
-    <div class="stat"><span class="slbl">Status</span><span class="sval" id="sv">Incomplete</span></div>
   </div>
   <div class="banner" id="bn" role="status">
     <span class="bico">&#10003;</span>
@@ -2142,6 +2300,15 @@ const SCORM=(()=>{
       if(api&&init){
         const r=api.LMSCommit('');
         if(r==='false'||r===false){notifyDisconnect();return;}
+        // SCORM spec: LMSGetLastError() is 0 after a successful call; non-zero (101 general
+        // exception, 301 not initialized) means the session has a problem
+        if(api.LMSGetLastError){
+          const code=String(api.LMSGetLastError());
+          if(code!=='0'&&code!==''){
+            if(typeof dbgLog_==='function')dbgLog_('err','commit','non-zero error code: '+code);
+            notifyDisconnect();
+          }
+        }
       }
     }catch(e){notifyDisconnect();}
   }
@@ -2165,33 +2332,12 @@ const SCORM=(()=>{
         dbgLog_('info','captureOpener','opener not accessible: '+e.message);
     }
   }
+  // Connection check. It doesn't call LMSCommit, because in many LMSs each commit is a request to
+  // the server that can hold up the page; the regular progress saves (commit) check the server instead
   function probe(){
     if(!api||!init)return;
 
-    // Signal 1 — SCORM spec: LMSGetLastError() must return 0 when healthy.
-    // Non-zero (101=general exception, 301=not initialized) = session problem.
-    try{
-      const r=api.LMSCommit('');
-      if(r===false||r==='false'){
-        if(typeof dbgLog_==='function')dbgLog_('err','probe','LMSCommit returned false');
-        notifyDisconnect();return;
-      }
-      if(api.LMSGetLastError){
-        const code=String(api.LMSGetLastError());
-        if(typeof dbgLog_==='function')dbgLog_('info','probe','LMSCommit ok, errCode='+code);
-        if(code!=='0'&&code!==''){
-          if(typeof dbgLog_==='function')dbgLog_('err','probe','non-zero error code: '+code);
-          notifyDisconnect();return;
-        }
-      } else {
-        if(typeof dbgLog_==='function')dbgLog_('info','probe','LMSCommit ok (no LMSGetLastError)');
-      }
-    }catch(e){
-      if(typeof dbgLog_==='function')dbgLog_('err','probe','LMSCommit threw: '+e.message);
-      notifyDisconnect();return;
-    }
-
-    // Signal 2 — Opener closed or missing (popup SCO pattern).
+    // Signal 1 — Opener closed or missing (popup SCO pattern).
     // If the API was found on opener at startup and opener is now gone, session ended.
     if(_openerApiAtStart){
       try{
@@ -2213,14 +2359,22 @@ const SCORM=(()=>{
       }
     }
 
-    // Signal 3 — LMSGetValue sanity check: reading a known field should
-    // always return a non-null value on an active session.
+    // Signal 2 — LMSGetValue sanity check: reading a known field should always return a
+    // non-null value on an active session, and LMSGetLastError() should then be 0
+    // (non-zero: 101=general exception, 301=not initialized = session problem).
     try{
       const val=api.LMSGetValue('cmi.core.lesson_status');
       if(typeof dbgLog_==='function')dbgLog_('info','probe','lesson_status='+val);
       if(val===null||val===undefined){
         if(typeof dbgLog_==='function')dbgLog_('err','probe','LMSGetValue returned null/undefined');
-        notifyDisconnect();
+        notifyDisconnect();return;
+      }
+      if(api.LMSGetLastError){
+        const code=String(api.LMSGetLastError());
+        if(code!=='0'&&code!==''){
+          if(typeof dbgLog_==='function')dbgLog_('err','probe','non-zero error code: '+code);
+          notifyDisconnect();
+        }
       }
     }catch(e){
       if(typeof dbgLog_==='function')dbgLog_('err','probe','LMSGetValue threw: '+e.message);
@@ -2251,7 +2405,7 @@ function applyConfigToUI(){
   if(ndEl)ndEl.textContent=Math.round(CFG.threshold*100)+'%';
   // With self-complete the threshold isn't required, it's where completion happens on its own
   const ndLblEl=document.getElementById('ndLbl');
-  if(ndLblEl)ndLblEl.textContent=CFG.allowSelfComplete?'Autocompletes at':'Needed';
+  if(ndLblEl)ndLblEl.textContent=CFG.allowSelfComplete?', completes automatically at that point':' needed';
   // Banner text
   const bnTitleEl=document.getElementById('bnTitle');
   const bnSubEl=document.getElementById('bnSub');
@@ -2340,7 +2494,10 @@ function onLmsDisconnect(){
   if(dt)dt.className='dot err';
   const dl=document.getElementById('dl');
   if(dl)dl.textContent='Learning Management System connection lost';
+  showLmsRow();
 }
+// The LMS status line is hidden while connected; it shows for no LMS, a lost connection, and after Exit
+function showLmsRow(){const r=document.querySelector('.lmsrow');if(r)r.classList.add('on');}
 
 const vid=document.getElementById('vid');
 const sw=document.getElementById('sw');
@@ -2396,7 +2553,10 @@ function decodeBookmark(str){
   }catch(e){return null;}
 }
 
+let lastSave=0;           // when progress was last saved (Date.now())
+let bookmarkLoaded=false; // saved progress is read before anything is written, so it's never overwritten
 function saveBookmark(){
+  lastSave=Date.now();
   const bm=encodeBookmark();
   if(lmsOk){
     SCORM.set('cmi.suspend_data',bm);
@@ -2437,7 +2597,8 @@ window.addEventListener('DOMContentLoaded',async ()=>{
         SCORM.set('cmi.core.lesson_status','incomplete');
         SCORM.commit();
       }
-      // Heartbeat to detect session loss: every 2s while the video plays, every 30s otherwise
+      // Heartbeat to detect session loss: every 2s while the video plays, every 30s otherwise.
+      // It only reads from the LMS, so it doesn't make the LMS save
       let lastProbe=0;
       probeIntervalId=setInterval(()=>{
         if(!lmsOk)return;
@@ -2447,6 +2608,7 @@ window.addEventListener('DOMContentLoaded',async ()=>{
     } else {
       dt.className='dot err';
       dl.textContent='No Learning Management System detected (standalone)';
+      showLmsRow();
       dbgLog_('info','LMSInitialize','no API found — standalone mode');
     }
   }finally{
@@ -2483,6 +2645,7 @@ vid.addEventListener('loadedmetadata',async ()=>{
       rb.classList.add('on');
     }
   }
+  bookmarkLoaded=true;
   if(wasPassed){
     showCompleteUI();
     const bnTitle=document.getElementById('bnTitle');
@@ -2518,8 +2681,22 @@ resumeBtn.addEventListener('click',()=>{
   vid.play();
 });
 
-// Auto-save bookmark every 5 seconds while playing
-setInterval(()=>{if(!vid.paused&&dur>0)saveBookmark();},5000);
+// Save progress every 15 seconds while playing, and also when the learner pauses, after a seek,
+// and when the page is hidden or closed. Each save is a commit, which in many LMSs is a request to
+// the server, so saves are kept this far apart
+const SAVE_EVERY=15000;
+function saveProgress(){if(dur>0&&bookmarkLoaded)saveBookmark();}
+setInterval(()=>{if(!vid.paused&&Date.now()-lastSave>=SAVE_EVERY)saveProgress();},1000);
+// The 15 seconds count from when playback starts
+vid.addEventListener('play',()=>{lastSave=Date.now();});
+// Saves after a pause or seek wait for the other handlers to record what was watched, and are combined:
+// a drag or repeated arrow keys seek many times, so those save once they stop
+let saveTimer=0;
+function saveSoon(ms){clearTimeout(saveTimer);saveTimer=setTimeout(saveProgress,ms);}
+vid.addEventListener('pause',()=>saveSoon(0)); // also comes with the end of the video
+vid.addEventListener('seeked',()=>saveSoon(1500));
+// Phones and tablets may stop a hidden page without any further events, so save when it's hidden
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveProgress();});
 
 // ── Completion ─────────────────────────────────────────────────────────────
 function showCompleteUI(){
@@ -2573,6 +2750,7 @@ function endLmsSession(){
 }
 function doExit(){
   vid.pause();
+  showLmsRow(); // the exit messages below tell the learner they can close the window
   saveBookmark();
   if(endLmsSession()){
     dl.textContent='Progress saved. Closing…';
@@ -2640,10 +2818,23 @@ confirmExitBtn.addEventListener('click',()=>{
   doExit();
 });
 
-// Also handle browser/LMS-driven unload (tab close, LMS navigation)
-window.addEventListener('beforeunload',()=>{
-  if(dur>0)saveBookmark();
+// Also handle browser/LMS-driven unload (tab close, LMS navigation). beforeunload doesn't always
+// fire (iOS Safari, some LMS frames), so pagehide does the same; the second one to run does nothing
+function onPageLeave(){
+  if(!lmsOk&&lmsFinished)return;
+  saveProgress();
   endLmsSession();
+}
+window.addEventListener('beforeunload',onPageLeave);
+window.addEventListener('pagehide',onPageLeave);
+// If the browser brings the page back from its back/forward cache, the LMS session has already ended
+window.addEventListener('pageshow',e=>{
+  if(!e.persisted||!lmsFinished)return;
+  vid.pause();
+  document.getElementById('wb').classList.add('on');
+  dt.className='dot err';
+  dl.textContent='Learning Management System connection lost';
+  showLmsRow();
 });
 
 // Escape closes whichever dialog is open, same as its Cancel button
@@ -2662,23 +2853,37 @@ new ResizeObserver(resize).observe(sw);
 function draw(){
   const W=sc.width,H=sc.height;
   const cs=getComputedStyle(document.documentElement);
-  const clrWatched=cs.getPropertyValue('--watched').trim()||'#86efac';
-  const clrBg=cs.getPropertyValue('--surface2').trim()||'#1e1e2d';
+  const clrWatched=onVideoColor(cs.getPropertyValue('--watched').trim()||'#86efac');
+  const clrBg='rgba(255,255,255,.3)'; // the seek bar is over the video, so unwatched parts are see-through
   ctx.clearRect(0,0,W,H);
   if(!buckets.length){
     ctx.fillStyle=clrBg;rr(ctx,0,0,W,H,H/2);ctx.fill();return;
   }
+  // The see-through background in one piece (overlapping see-through slices would show seams),
+  // then the watched slices over it
+  ctx.fillStyle=clrBg;ctx.fillRect(0,0,W,H);
   const bw=W/buckets.length;
+  ctx.fillStyle=clrWatched;
   for(let i=0;i<buckets.length;i++){
-    ctx.fillStyle=buckets[i]?clrWatched:clrBg;
-    ctx.fillRect(i*bw,0,bw+0.5,H);
+    if(buckets[i])ctx.fillRect(i*bw,0,bw+0.5,H);
   }
 
+  // Round the ends: keep only what's inside the rounded shape (an opaque fill, so nothing is faded)
   ctx.globalCompositeOperation='destination-in';
+  ctx.fillStyle='#000';
   rr(ctx,0,0,W,H,H/2);ctx.fill();
   ctx.globalCompositeOperation='source-over';
 }
 
+// The seek bar is drawn over dark video, so a dark theme colour (such as the Most Accessible green)
+// is lightened halfway to white to stay visible there
+function onVideoColor(c){
+  const m=/^#([0-9a-f]{6})$/i.exec(c);
+  if(!m)return c;
+  const n=parseInt(m[1],16),rgb=[n>>16,(n>>8)&255,n&255];
+  if((0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2])/255>=0.45)return c;
+  return 'rgb('+rgb.map(v=>Math.round(v+(255-v)*0.5)).join(',')+')';
+}
 function rr(c,x,y,w,h,r){
   c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);
   c.arcTo(x+w,y,x+w,y+h,r);c.lineTo(x+w,y+h-r);
@@ -2733,7 +2938,7 @@ vid.addEventListener('ended',()=>{
   // Some files stop a fraction of a second before their stated length, so their last
   // slots can never play. Count any slots after where playback ended (up to 2 s).
   if(dur-vid.currentTime<2)for(let i=Math.max(0,Math.floor(vid.currentTime/GRAN));i<buckets.length;i++)buckets[i]=true;
-  updateStats();saveBookmark();
+  updateStats(); // saved by the pause that comes with the end of the video
   // If video ended but threshold not yet met, show the incomplete nudge
   if(!done){
     const pct=pctOf(frac());
@@ -3093,6 +3298,9 @@ updateFsbTitle();
     vid.style.maxHeight=isFS?'100%':'';
     vid.style.height=isFS?'100%':'';
     vid.style.width=isFS?'100%':'';
+    vid.style.borderRadius=isFS?'0':'';
+    const ce=vframe.querySelector('.controls');
+    if(ce)ce.style.borderRadius=isFS?'0':'';
     const er=document.getElementById('extResources');
     if(er)er.style.display=isFS?'none':(CFG.links&&CFG.links.length?'':'none');
     const bn=document.getElementById('bn');
@@ -3108,22 +3316,6 @@ updateFsbTitle();
 
 // ── Theme switcher ────────────────────────────────────────────────────────
 const THEMES={
-  bmcd:{'--bg':'#001225','--surface':'#002D59','--surface2':'#003575','--border':'rgba(0,73,205,0.35)',
-    '--text':'#E8F4FF','--muted':'#80D3FF','--accent':'#0049CD','--ab':'#80D3FF',
-    '--watched':'#E6F001','--watched-dim':'rgba(230,240,1,0.10)',
-    '--exit':'#f87171','--exit-bg':'rgba(248,113,113,0.1)','--exit-border':'rgba(248,113,113,0.3)',
-    '--bookmark':'#80D3FF','--bookmark-bg':'rgba(128,211,255,0.1)',
-    '--mono':"'Aptos','Segoe UI',system-ui,sans-serif",'--sans':"'Aptos','Segoe UI',system-ui,sans-serif",
-    '--hover':'#003f8a','--watched-border':'rgba(230,240,1,0.45)','--watched-sub':'rgba(230,240,1,0.6)',
-    '--overlay-bg':'#001e4a','--overlay-border':'rgba(0,73,205,0.5)',
-    '--tag-bg':'rgba(0,73,205,0.15)','--tag-border':'rgba(0,73,205,0.35)',
-    '--active-clr':'#80D3FF','--active-bg':'rgba(128,211,255,0.08)','--active-border':'rgba(128,211,255,0.5)',
-    '--sc-clr':'#E6F001','--sc-bg':'rgba(230,240,1,0.1)','--sc-border':'rgba(230,240,1,0.35)',
-    '--sc-hover-bg':'rgba(230,240,1,0.18)','--sc-hover-border':'rgba(230,240,1,0.6)',
-    '--exitbtn-clr':'#E6F001','--exitbtn-bg':'rgba(230,240,1,0.12)',
-    '--exitbtn-border':'rgba(230,240,1,0.5)','--exitbtn-shadow':'rgba(230,240,1,0.2)',
-    '--watched-num':'#E6F001','--warn-clr':'#80D3FF','--warn-bg':'rgba(128,211,255,0.08)',
-    '--warn-border':'rgba(128,211,255,0.35)','--warn-sub':'rgba(128,211,255,0.65)'},
   a11y:{'--bg':'#ffffff','--surface':'#f5f6f8','--surface2':'#e0e3ea','--border':'#5b6271',
     '--text':'#0c0d0f','--muted':'#3c4452','--accent':'#0050b3','--ab':'#0050b3',
     '--watched':'#00622e','--watched-dim':'rgba(0,98,46,0.10)',
@@ -3232,13 +3424,34 @@ vid.addEventListener('ratechange',()=>{
 const ccbtn=document.getElementById('ccbtn');
 const cctrack=document.getElementById('cctrack');
 const CC_DEFAULT_ON=CFG.ccDefaultOn;
+// The browser doesn't draw the captions (track mode "hidden"); the player draws the current cues in
+// #caps, so they can sit above the controls while those show and drop down when they hide
+const capsEl=document.getElementById('caps');
+let capsOn=false;
+function renderCues(){
+  capsEl.textContent='';
+  const t=vid.textTracks[0];
+  if(!capsOn||!t||!t.activeCues)return;
+  [...t.activeCues].sort((a,b)=>a.startTime-b.startTime).forEach(c=>{
+    const line=document.createElement('div'),cue=document.createElement('span');
+    cue.className='cue';
+    // getCueAsHTML keeps the cue's own formatting (italic, bold, voice) as safe DOM nodes
+    if(c.getCueAsHTML)cue.appendChild(c.getCueAsHTML());else cue.textContent=c.text;
+    line.appendChild(cue);capsEl.appendChild(line);
+  });
+}
+if(vid.textTracks[0])vid.textTracks[0].addEventListener('cuechange',renderCues);
 function enableCaptions(){
-  for(let i=0;i<vid.textTracks.length;i++)vid.textTracks[i].mode='showing';
+  capsOn=true;
+  for(let i=0;i<vid.textTracks.length;i++)vid.textTracks[i].mode='hidden';
   if(ccbtn){ccbtn.classList.add('active');ccbtn.setAttribute('aria-pressed','true');}
+  renderCues();
 }
 function disableCaptions(){
+  capsOn=false;
   for(let i=0;i<vid.textTracks.length;i++)vid.textTracks[i].mode='disabled';
   if(ccbtn){ccbtn.classList.remove('active');ccbtn.setAttribute('aria-pressed','false');}
+  renderCues();
 }
 fetch('captions.vtt')
   .then(r=>{if(!r.ok)throw new Error();return r.text();})
@@ -3257,8 +3470,7 @@ fetch('captions.vtt')
     if(ccbtn){
       ccbtn.addEventListener('click',()=>{
         ccInitDone=true;
-        const showing=vid.textTracks[0]&&vid.textTracks[0].mode==='showing';
-        showing?disableCaptions():enableCaptions();
+        capsOn?disableCaptions():enableCaptions();
       });
     }
   })
@@ -3268,8 +3480,72 @@ fetch('captions.vtt')
 // ── Click-to-play on video frame ───────────────────────────────────────────
 const vframe=document.getElementById('vframe');
 const playFlash=document.getElementById('playFlash');
+// ── Controls over the video: show and hide ───────────────────────────────
+const ctrlsEl=vframe.querySelector('.controls');
+let ctrlTimer=0,lastPointerType='mouse';
+// Captions sit just above the controls, whatever height they are (one line, or two on phones)
+new ResizeObserver(()=>vframe.style.setProperty('--ctrl-h',ctrlsEl.offsetHeight+'px')).observe(ctrlsEl);
+// Kept while paused, while seeking by drag, while the Theme menu is open, while the controls have
+// keyboard focus, and while the mouse rests on them
+function controlsInUse(){
+  return vid.paused||drag||document.getElementById('thpop').classList.contains('open')
+    ||!!ctrlsEl.querySelector(':focus-visible')
+    ||(lastPointerType==='mouse'&&ctrlsEl.matches(':hover')); // touch screens keep :hover after a tap
+}
+function hideControls(){
+  if(controlsInUse())scheduleHideControls();
+  else vframe.classList.add('ctrl-hidden');
+}
+function scheduleHideControls(){clearTimeout(ctrlTimer);ctrlTimer=setTimeout(hideControls,2500);}
+function showControls(){vframe.classList.remove('ctrl-hidden');scheduleHideControls();}
+vframe.addEventListener('pointerdown',e=>{lastPointerType=e.pointerType;});
+vframe.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')showControls();});
+// Leaving the video hides them straight away, unless they're in use
+vframe.addEventListener('pointerleave',e=>{
+  if(e.pointerType!=='mouse')return;
+  clearTimeout(ctrlTimer);
+  if(controlsInUse())scheduleHideControls();else vframe.classList.add('ctrl-hidden');
+});
+vid.addEventListener('pause',showControls);
+vid.addEventListener('play',scheduleHideControls);
+// Tab into the controls, or a keyboard shortcut, shows them
+document.addEventListener('keydown',()=>{if(!document.querySelector('.overlay.on'))showControls();});
+ctrlsEl.addEventListener('focusin',showControls);
+// The progress (and Mark complete) is in the controls row when the row still fits on one line;
+// otherwise, and always in narrow windows (phones), it goes under the video. Checked again whenever
+// the video's width or the size of anything in the row changes (Mark complete appearing, captions'
+// CC button, "Complete"), so it suits whatever size the LMS window is
+const progressEl=document.getElementById('progressGroup');
+const progressHome=progressEl.parentNode,progressBefore=progressEl.nextElementSibling;
+const belowbar=document.getElementById('belowbar');
+const narrowMq=window.matchMedia?matchMedia('(max-width:680px)'):null;
+function rowWraps(){
+  const mids=[...progressHome.children].filter(e=>e.offsetWidth).map(e=>{const r=e.getBoundingClientRect();return r.top+r.height/2;});
+  return mids.length>1&&Math.max(...mids)-Math.min(...mids)>8;
+}
+function placeProgress(){
+  const narrow=!!(narrowMq&&narrowMq.matches);
+  if(!narrow&&progressEl.parentNode!==progressHome)progressHome.insertBefore(progressEl,progressBefore);
+  if((narrow||rowWraps())&&progressEl.parentNode!==belowbar)belowbar.appendChild(progressEl);
+}
+let placeQueued=false;
+function queuePlaceProgress(){
+  if(placeQueued)return;
+  placeQueued=true;
+  requestAnimationFrame(()=>{placeQueued=false;placeProgress();});
+}
+placeProgress();
+if(window.ResizeObserver){
+  const ro=new ResizeObserver(queuePlaceProgress);
+  ro.observe(vframe);
+  [...progressHome.children].forEach(e=>ro.observe(e));
+}
+if(narrowMq){if(narrowMq.addEventListener)narrowMq.addEventListener('change',placeProgress);else narrowMq.addListener(placeProgress);}
+
 vframe.addEventListener('click',e=>{
   if(e.target.closest('.controls')||e.target.closest('.fs-float'))return;
+  // On a touch screen there's no hover: a tap on the video first shows the controls, the next one plays or pauses
+  if(lastPointerType!=='mouse'&&vframe.classList.contains('ctrl-hidden')){showControls();return;}
   const wasPlaying=!vid.paused;
   if(vid.paused){vid.play();}else{vid.pause();}
   // Show the icon that reflects what just happened:
@@ -3374,7 +3650,7 @@ function buildConfigXml(title, videoFilename, desc, threshold, allowSelfComplete
   Settings:
     title               - Course title shown in the player header
     description         - Short description shown below the title (leave blank to hide)
-    theme               - Player theme: bmcd | clean | a11y | techie
+    theme               - Player theme: clean | a11y | techie
     threshold           - Completion percentage required (1-100)
     allow-self-complete - true | false  (show "Mark as complete" button)
     self-complete-after - % watched before that button appears (0-99; 0 = from the start)
@@ -3493,6 +3769,8 @@ async function buildZip(entries, onProgress) {
 // ─── Generate package ─────────────────────────────────────────────────────
 generateBtn.addEventListener('click', async () => {
   if (!selectedFile) return;
+  // A link still being edited goes into the package as edited; an empty title or URL has to be fixed first
+  if (!saveLinkEdit()) { alert('Please finish editing the link: it needs both a title and a URL.'); return; }
 
   const title = courseTitle.value.trim() || 'Video Course';
   const desc = courseDesc.value.trim();

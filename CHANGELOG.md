@@ -1,5 +1,42 @@
 # Change log
 
+## 2026-12-03 — Version 5
+
+Version 5 starts here: `scorm_video_builder5.html` and `scorm_video_builder5-non-branded.html` replace the Version 4 files. Entries below this one are Version 4 (github.com/willswords/scorm_video_builder4).
+
+### Builder
+
+- **External links can be edited.** Click a link's title or URL, or its ✎ button, to change it in place. Enter or **Save** keeps the change; Esc or **Cancel** discards it. As when adding a link, a URL without `http://` or `https://` gets `https://` in front, and the title and URL can't be left empty (the empty box is marked in red). If you build the package while a link is still being edited, the edit is saved into the package first; if its title or URL is empty, the builder asks you to finish it.
+- **The tool is now called the SCORM Video Builder**, matching its file names. The browser tab, the heading and the import error message used to say "SCORM Video Packager". The README now covers every option (caption editing, Mark complete, autoplay, acknowledgement, links) and uses the button's real name, **Generate SCORM Package**.
+- **Fixed: dragging text onto the links list could move a link.** Dropping text (for example, a selection from another box) on a link moved the first link. Only dragging a link now reorders the list.
+
+### Video player
+
+Packages built before this change keep the old player. To update one, import it into the builder (**Start from an existing package**) and build it again.
+
+- **The controls sit over the video and hide while the learner watches.** The seek bar and buttons used to sit in a panel below the video the whole time. They're now over the bottom of the video on a dark fade, and:
+  - They show when the mouse moves over the video, and hide as soon as it leaves, or after 2.5 seconds without movement while the video plays (the mouse pointer hides with them).
+  - They stay while the video is paused (including before it first plays), while the mouse rests on them, while the Theme menu is open, while the seek bar is being dragged, and while the learner is using them from the keyboard. Tab or any keyboard shortcut shows them.
+  - On touch screens, a tap on the video shows them; the next tap plays or pauses, as before. They hide again after 2.5 seconds.
+  - Hidden controls are only faded out, so keyboard and screen reader users can still reach them.
+  - They're light on dark in every theme. The watched part of the seek bar keeps the theme's colour, lightened where it would be too dark to see over video (Most Accessible).
+  - The title, the Exit button and the banners stay outside the video, as before.
+- **Progress and Mark as complete are in the controls row.** The Watched / Needed (or Autocompletes at) / Status boxes and the **Mark as complete** button used to take up two rows below the video. They're now one compact group in the controls, after the volume: "Watched 40% of 90%", a status pill (Incomplete / ✓ Complete), and a smaller **✓ Mark complete** button. Screen readers also hear what the second figure means ("needed", or "completes automatically at that point").
+  - If the group doesn't fit on the controls' line (for example in a narrow LMS frame), it moves to a line just below the video, and moves back when there's room. In windows up to 680px wide it's always below the video.
+  - Because it's part of the controls, it hides with them while the video plays.
+  - To make room, Theme and Fullscreen now show only their icons at every width (with a tooltip, and their names for screen readers), and the volume slider opens when the mouse is over the speaker or the slider has keyboard focus.
+- **The LMS status line shows only when something needs the learner's attention:** when there's no LMS (standalone), when the connection to the LMS is lost, and after Exit (the "you can close this window" message). While the course is connected normally it's hidden.
+- **Captions move out of the way of the controls.** The player now draws the captions itself, instead of the browser, so they sit just above the controls while those show and drop to the bottom of the video when they hide. The text size follows the width of the video. Formatting in the captions file (italics, bold) is kept.
+- **The controls fit on one line on phones.** In windows up to 680px wide, the progress group moves below the video and the volume slider is left out (the speaker button still mutes, and phones have volume buttons), so the controls take one line over the video down to about 360px wide. Below that, the right-hand buttons wrap onto a second line.
+- In fullscreen, the controls behave the same way over the full-screen video. The second Fullscreen press ("video only") still hides them completely.
+- **The player asks the LMS to save far less often.** In many LMSs each save (`LMSCommit`) is a request to the LMS server, and the page can freeze until it finishes. The player used to save every 5 seconds while the video played, and its connection check saved again every 2 seconds, so the LMS got about 40 saves a minute. Now:
+  - Progress is saved every 15 seconds while the video plays, counted from when playback starts.
+  - It's also saved when the learner pauses, when the video ends, and when they stop seeking (once, 1.5 seconds after the last jump, so dragging the seek bar or holding an arrow key doesn't save over and over).
+  - The connection check no longer saves. It reads from the LMS and checks the LMS's error code instead; the regular saves check that the LMS server is still there. A lost connection while the video plays is now noticed at the next save (within about 15 seconds) rather than within 2 seconds.
+  - A save the LMS reports as failed, or that leaves an LMS error code, shows the "connection lost" warning, as the connection check did before.
+- **Progress is saved when the page is hidden or closed on phones and tablets.** The player used to save and close the LMS session only on `beforeunload`, which iOS Safari and some LMS frames don't send. It now also saves when the page is hidden (for example when switching apps) and does the full save and close on `pagehide` as well. If the browser later brings the page back from its back/forward cache, the session has already ended, so the player pauses and shows the "connection lost" warning.
+- **Saved progress can't be overwritten before it's read.** The player now waits until it has loaded the saved progress from the LMS before it saves any, so closing the page in the first moments of a launch can't replace a returning learner's progress with an empty one.
+
 ## 2026-11-03
 
 ### Builder
