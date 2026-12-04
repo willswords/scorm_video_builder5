@@ -756,10 +756,10 @@
     <span class="card-label">1 — Select video</span>
 
     <div class="drop-zone" id="dropZone">
-      <input type="file" id="videoInput" accept="video/mp4,.mp4"/>
+      <input type="file" id="videoInput" accept="video/mp4,.mp4,.zip,application/zip"/>
       <div class="drop-icon">🎬</div>
       <p class="drop-title">Drop MP4 here or click to browse</p>
-      <p class="drop-sub">MP4 · any size</p>
+      <p class="drop-sub">MP4, or an HLS stream as a .zip (an .m3u8 playlist and its segments) · any size</p>
     </div>
 
     <div class="file-preview" id="filePreview">
@@ -979,6 +979,7 @@
   </div>
 </div>
 
+<script id="hlsjs" src="hls.min.js"></script>
 <script src="builder.js"></script>
 </body>
 </html>

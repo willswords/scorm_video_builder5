@@ -38,6 +38,9 @@ A PLAYER LEARNERS FIND EASY
 • Three themes, including a high-contrast theme that meets WCAG AA. Learners can switch themes themselves.
 • Links to related documents (a policy, a handbook) below the video.
 
+MP4 OR HLS STREAMS
+Start from an MP4, or from an HLS stream exported by your video tools: a .zip with the .m3u8 playlist and its segments, in one quality or several. The builder checks that every file the stream needs is there, and the player streams it in every major browser.
+
 CAPTIONS
 Add a .vtt or .srt caption file (SRT is converted for you), check the cues and fix their wording or timing right in the builder, and choose whether captions are on when the course opens.
 

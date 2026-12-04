@@ -6,7 +6,7 @@ A browser-based tool that wraps a video file into a SCORM 1.2 package ready to u
 
 1. **Open** `scorm_video_builder5.html` in your local browser (do not open from a network drive or SharePoint — it must be a local file).
 2. **Fill in the cards, top to bottom:**
-   1. **Video** — drop the .mp4 or click to browse. **Preview video** lets you check it.
+   1. **Video** — drop the .mp4 or click to browse, or an HLS stream as a .zip (see [HLS streams](#hls-streams)). **Preview video** lets you check it.
    2. **Captions** *(optional)* — a .vtt or .srt file (SRT is converted to VTT). **Preview and edit captions** lets you fix a cue's text or timing in place. **Show captions by default** decides whether they're on when the course opens.
    3. **Course details:**
       - **Course title** and **Description** — shown in the LMS course catalog and above the video.
@@ -20,6 +20,14 @@ A browser-based tool that wraps a video file into a SCORM 1.2 package ready to u
    4. **External resources** *(optional)* — links shown below the video (for example, a policy document). Add a title and URL; click a link to edit it, drag to reorder, or remove it.
 3. **Click Generate SCORM Package** to save a .zip file.
 4. **Upload the .zip** to your LMS as a new SCORM 1.2 course.
+
+## HLS streams
+
+Instead of an MP4, step 1 also takes an HLS stream: a .zip with an `.m3u8` playlist and the segment files it lists (`.ts`, or `.m4s` with an init segment), as video tools such as ffmpeg produce them. A stream in several qualities works too: zip the main playlist with each quality's playlist and segments, in their folders. The player then picks the quality that suits each learner's connection.
+
+The builder checks the stream before packaging. It says so if a file the playlists name isn't in the zip, if a playlist points to files on the web, if the zip holds more than one stream, or if the stream is protected with DRM (AES-128 encryption is fine, with its key file in the zip). A playlist that was never marked as finished is marked as finished in the package, so it doesn't play as a live stream. Files in the zip that the playlists don't name are left out.
+
+In the package the stream is in a `video` folder, with `hls.min.js` next to the player. That's [hls.js](https://github.com/video-dev/hls.js) (Apache License 2.0, see `hls.js-LICENSE.txt`), which plays HLS in Chrome, Edge and Firefox; Safari plays it itself. The builder includes its own copy, so it works offline. Importing a package with a stream brings the stream back.
 
 ## Updating a package you built earlier
 
@@ -75,6 +83,7 @@ The seek bar shows which parts have been watched. When the learner has watched e
 | `Player Theme Preview.html` | Previews the player themes |
 | `placeholder.mp4`, `placeholder.vtt` | A short test video and captions |
 | `CHANGELOG.md` | What changed in each update |
+| `hls.js-LICENSE.txt` | The licence of hls.js, which the builders include to play HLS streams |
 
 ## Testing a package before uploading it
 

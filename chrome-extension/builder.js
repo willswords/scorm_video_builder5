@@ -488,32 +488,204 @@ function clearCaps() {
 }
 
 function setFile(file) {
+  if (file && /\.zip$/i.test(file.name)) { setStreamZip(file); return; }
   if (!file || !file.name.toLowerCase().endsWith('.mp4')) {
-    alert('Please select an MP4 file.');
+    alert('Please select an MP4 file, or a .zip with an HLS stream (an .m3u8 playlist and its segments).');
     return;
   }
+  showVideo(file, null, file.name, fmtBytes(file.size), file.name.replace(/\.mp4$/i, ''));
+}
+
+// Shows the chosen video (an MP4 file, or an HLS stream) in step 1 and in the preview player
+function showVideo(file, stream, label, sizeText, stem) {
   clearCaps();
   if (pendingImportCaps) { const caps = pendingImportCaps; pendingImportCaps = null; setCaps(caps, true); }
   selectedFile = file;
-  fileName.textContent = file.name;
-  fileSize.textContent = fmtBytes(file.size);
+  selectedHls = stream;
+  fileName.textContent = label;
+  fileSize.textContent = sizeText;
   dropZone.style.display = 'none';
   filePreview.classList.add('visible');
   generateBtn.disabled = false;
   btnText.textContent = 'Generate SCORM Package';
   successBanner.classList.remove('visible');
-  // Auto-populate title from filename (strip .mp4, replace _ and - with spaces, trim)
+  // Auto-populate title from the file name (replace _ and - with spaces, trim)
   if (!courseTitle.value || courseTitle.value === 'Video Course') {
-    const stem = file.name.replace(/\.mp4$/i, '').replace(/[_-]+/g, ' ').trim();
-    courseTitle.value = stem;
+    courseTitle.value = stem.replace(/[_-]+/g, ' ').trim();
   }
   // Load into preview player
-  const prevUrl = URL.createObjectURL(file);
   const previewVid = document.getElementById('previewVid');
-  if (previewVid._blobUrl) URL.revokeObjectURL(previewVid._blobUrl);
-  previewVid._blobUrl = prevUrl;
-  previewVid.src = prevUrl;
+  stopStream(previewVid);
+  if (previewVid._blobUrl) { URL.revokeObjectURL(previewVid._blobUrl); previewVid._blobUrl = null; }
+  if (stream) playStream(previewVid, stream);
+  else { previewVid._blobUrl = URL.createObjectURL(file); previewVid.src = previewVid._blobUrl; }
   document.getElementById('previewWrap').classList.add('visible');
+}
+
+// ── HLS streams ───────────────────────────────────────────────────────────
+// A .zip with an .m3u8 playlist and the files it lists: its segments and, for a stream in several
+// qualities, each quality's playlist. They go in the package's "video" folder, with hls.js
+// (hls.min.js) to play them in the browsers that don't play HLS themselves (all but Safari).
+let selectedHls = null; // { playlist, files: [{ name, zipName, data | parts }], duration, segments, qualities, size }
+
+// Reads the stream from a zip, from the names that start with `within`. Null if there's no playlist.
+async function readHlsStream(zip, within, onProgress) {
+  const names = zip.names.filter(n => n.startsWith(within) && !n.endsWith('/') && !/(^|\/)(__MACOSX\/|\._)/.test(n));
+  const lists = names.filter(n => /\.m3u8$/i.test(n));
+  if (!lists.length) return null;
+  const texts = new Map();
+  for (const n of lists) texts.set(n, (await (await zip.getBlob(n)).text()).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'));
+  // The main playlist: the one that lists the qualities, or the only playlist
+  const masters = lists.filter(n => /^#EXT-X-STREAM-INF/m.test(texts.get(n)));
+  let root;
+  if (masters.length === 1) root = masters[0];
+  else if (masters.length > 1) throw new Error('it has more than one main playlist (' + masters.join(', ') + '). Zip one stream at a time.');
+  else if (lists.length === 1) root = lists[0];
+  else throw new Error('it has several playlists (' + lists.join(', ') + ') and none of them lists the others. Zip one stream at a time.');
+
+  const have = new Set(names);
+  const dirOf = n => n.slice(0, n.lastIndexOf('/') + 1);
+  const resolve = (from, uri) => {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(uri) || uri.startsWith('/')) throw new Error(from + ' refers to ' + uri + ', which isn’t in the zip. All of the stream’s files need to be in the zip.');
+    const out = [];
+    for (const part of (dirOf(from) + uri.split(/[?#]/)[0]).split('/')) {
+      if (part === '..') out.pop(); else if (part && part !== '.') out.push(part);
+    }
+    let n = out.join('/');
+    if (!have.has(n)) { try { n = decodeURIComponent(n); } catch (e) {} }
+    if (!have.has(n)) throw new Error(from + ' lists ' + uri + ', which isn’t in the zip.');
+    return n;
+  };
+  // Each playlist is kept in pieces: text, and { uri, name } for each file it refers to, so the
+  // builder's preview can point them at the files in memory. Playlists come after the ones they list.
+  const playlists = [], media = new Set(), seen = new Set();
+  let duration = 0, segments = 0, qualities = 0;
+  const visit = n => {
+    if (seen.has(n)) return;
+    seen.add(n);
+    const text = texts.get(n);
+    if (text === undefined || !/^#EXTM3U/.test(text.trimStart())) throw new Error(n + ' isn’t an HLS playlist.');
+    const parts = [], children = [];
+    let listDur = 0, listSegs = 0, variantNext = false;
+    text.replace(/\n+$/, '').split('\n').forEach((raw, i) => {
+      if (i) parts.push('\n');
+      const line = raw.trim();
+      if (!line || line.startsWith('#')) {
+        const key = /^#EXT-X-(?:SESSION-)?KEY:.*METHOD=([A-Z0-9-]+)/.exec(line);
+        if (key && key[1] !== 'NONE' && key[1] !== 'AES-128') throw new Error('the stream is protected with ' + key[1] + ', which the player can’t play. Use an unprotected stream, or one encrypted with AES-128.');
+        if (line.startsWith('#EXTINF:')) { listDur += parseFloat(line.slice(8)) || 0; listSegs++; }
+        if (line.startsWith('#EXT-X-STREAM-INF')) variantNext = true;
+        const m = /URI="([^"]*)"/.exec(raw);
+        if (m && /^#EXT-X-(KEY|SESSION-KEY|MAP|MEDIA|I-FRAME-STREAM-INF|PART):/.test(line)) {
+          const name = resolve(n, m[1]);
+          if (/^#EXT-X-(MEDIA|I-FRAME-STREAM-INF):/.test(line)) children.push(name); else media.add(name);
+          parts.push(raw.slice(0, m.index + 5), { uri: m[1], name }, raw.slice(m.index + 5 + m[1].length));
+        } else parts.push(raw);
+        return;
+      }
+      const name = resolve(n, line);
+      if (variantNext) { children.push(name); qualities++; }
+      else if (/\.m3u8$/i.test(name)) children.push(name);
+      else media.add(name);
+      variantNext = false;
+      parts.push(raw.slice(0, raw.indexOf(line)), { uri: line, name }, raw.slice(raw.indexOf(line) + line.length));
+    });
+    if (listSegs) {
+      // A recording that was never marked as finished would play as a live stream
+      if (!/^#EXT-X-ENDLIST/m.test(text)) parts.push('\n#EXT-X-ENDLIST');
+      if (!segments && !/^#EXT-X-I-FRAMES-ONLY/m.test(text)) { duration = listDur; segments = listSegs; }
+    }
+    parts.push('\n');
+    children.forEach(visit);
+    playlists.push({ zipName: n, parts });
+  };
+  visit(root);
+  if (!segments) throw new Error('its playlist doesn’t list any video segments.');
+
+  // The package keeps the stream's folders, from the lowest folder that holds all of its files
+  let base = dirOf(root);
+  const all = [...playlists.map(p => p.zipName), ...media];
+  while (base && !all.every(n => n.startsWith(base))) base = dirOf(base.slice(0, -1));
+  const pkg = n => 'video/' + n.slice(base.length);
+  const files = [];
+  let size = 0, done = 0;
+  for (const n of media) {
+    const data = await zip.getBlob(n);
+    size += data.size;
+    files.push({ name: pkg(n), zipName: n, data });
+    if (onProgress) onProgress(++done / media.size);
+  }
+  for (const p of playlists) {
+    files.push({ name: pkg(p.zipName), zipName: p.zipName, parts: p.parts });
+    size += renderPlaylist(p.parts, r => r.uri).length;
+  }
+  return { playlist: pkg(root), files, duration, segments, qualities: Math.max(1, qualities), size };
+}
+
+function renderPlaylist(parts, uriOf) {
+  return parts.map(p => typeof p === 'string' ? p : uriOf(p)).join('');
+}
+
+function streamSummary(s) {
+  const t = Math.round(s.duration);
+  return fmtBytes(s.size) + ' · HLS stream, ' + Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') + ', ' + s.segments + ' segments'
+    + (s.qualities > 1 ? ', ' + s.qualities + ' qualities' : '');
+}
+
+async function setStreamZip(file) {
+  fileName.textContent = file.name;
+  fileSize.textContent = 'Reading the stream…';
+  dropZone.style.display = 'none';
+  filePreview.classList.add('visible');
+  generateBtn.disabled = true;
+  btnText.textContent = 'Reading the stream…';
+  try {
+    const zip = await readZip(file);
+    const stream = await readHlsStream(zip, '', f => { fileSize.textContent = 'Reading the stream… ' + Math.round(f * 100) + '%'; });
+    if (!stream) {
+      if (zip.names.some(n => /(^|\/)imsmanifest\.xml$/.test(n))) throw new Error('it’s a SCORM package. To change a package made with this tool, drop it on “Start from an existing package” at the bottom of the page.');
+      throw new Error('it has no .m3u8 playlist. Choose an MP4, or a .zip with an HLS stream (an .m3u8 playlist and its segments).');
+    }
+    showVideo(null, stream, file.name, streamSummary(stream), file.name.replace(/\.zip$/i, ''));
+  } catch (e) {
+    console.warn(e);
+    fileClear.click();
+    alert('Can’t use ' + file.name + ': ' + e.message);
+  }
+}
+
+// Plays a stream from memory: each playlist is rewritten to point at the files' blob URLs
+function playStream(v, stream) {
+  const urls = new Map();
+  for (const f of stream.files) {
+    const data = f.parts ? new Blob([renderPlaylist(f.parts, r => urls.get(r.name))], { type: 'application/vnd.apple.mpegurl' }) : f.data;
+    urls.set(f.zipName, URL.createObjectURL(data));
+  }
+  v._streamUrls = [...urls.values()];
+  const main = urls.get(stream.files.find(f => f.name === stream.playlist).zipName);
+  if (window.Hls && Hls.isSupported()) {
+    // No worker: an extension page doesn't allow one made from a blob
+    const h = new Hls({ enableWorker: false });
+    h.loadSource(main);
+    h.attachMedia(v);
+    v._hls = h;
+  } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
+    v.src = main;
+  }
+}
+
+function stopStream(v) {
+  if (v._hls) { v._hls.destroy(); v._hls = null; }
+  (v._streamUrls || []).forEach(u => URL.revokeObjectURL(u));
+  v._streamUrls = null;
+}
+
+// hls.js's own text, for the package. In the Chrome extension it's a file of the extension.
+async function hlsLibrary() {
+  const el = document.getElementById('hlsjs');
+  if (el && el.src) return (await fetch(el.src)).text();
+  if (el && el.textContent.trim()) return el.textContent.trim() + '\n';
+  throw new Error('this copy of the builder doesn’t include hls.js, which plays HLS streams.');
 }
 
 videoInput.addEventListener('change', e => { if (e.target.files[0]) setFile(e.target.files[0]); });
@@ -528,6 +700,7 @@ dropZone.addEventListener('drop', e => {
 
 fileClear.addEventListener('click', () => {
   selectedFile = null;
+  selectedHls = null;
   videoInput.value = '';
   filePreview.classList.remove('visible');
   dropZone.style.display = '';
@@ -538,6 +711,7 @@ fileClear.addEventListener('click', () => {
   // Clean up preview
   const previewVid = document.getElementById('previewVid');
   previewVid.pause();
+  stopStream(previewVid);
   if (previewVid._blobUrl) { URL.revokeObjectURL(previewVid._blobUrl); previewVid._blobUrl = null; }
   if (previewVid._capsBlobUrl) { URL.revokeObjectURL(previewVid._capsBlobUrl); previewVid._capsBlobUrl = null; }
   Array.from(previewVid.querySelectorAll('track')).forEach(t => t.remove());
@@ -627,6 +801,8 @@ async function importPackage(zipFile) {
     // Video: prefer the file config.xml names, else video.mp4, else any MP4 next to the manifest
     const level = zip.names.filter(n => n.startsWith(prefix) && !n.slice(prefix.length).includes('/'));
     const videoName = [g('video'), 'video.mp4'].find(n => n && has(n)) || (level.find(n => /\.mp4$/i.test(n)) || '').slice(prefix.length);
+    // A package with an HLS stream has it in its "video" folder
+    const stream = videoName ? null : await readHlsStream(zip, prefix + 'video/');
     const capsBlob = has('captions.vtt') ? await zip.getBlob(prefix + 'captions.vtt', 'text/vtt') : null;
     const capsFile = capsBlob ? new File([capsBlob], 'captions.vtt', { type: 'text/vtt' }) : null;
     pendingImportCaps = null;
@@ -635,8 +811,11 @@ async function importPackage(zipFile) {
       setFile(new File([videoBlob], 'video.mp4', { type: 'video/mp4' }));
       fileName.textContent = 'video.mp4 (from ' + zipFile.name + ')';
       if (capsFile) await setCaps(capsFile, true);
+    } else if (stream) {
+      showVideo(null, stream, 'HLS stream (from ' + zipFile.name + ')', streamSummary(stream), zipFile.name.replace(/\.zip$/i, ''));
+      if (capsFile) await setCaps(capsFile, true);
     } else {
-      if (selectedFile) fileClear.click();
+      if (selectedFile || selectedHls) fileClear.click();
       clearCaps();
       if (capsFile) pendingImportCaps = capsFile;
       notes.push('This package has no video in it. Select the video in step 1' + (capsFile ? '; the package’s captions will be added when you do.' : '.'));
@@ -1207,13 +1386,16 @@ select.speedsel.active{color:var(--active-clr);border-color:var(--active-border)
     <div class="seekhint" id="seekHint" role="status"></div>
     <div class="vloading" id="vloading" role="status"><div class="spin" aria-hidden="true"></div><div class="vloading-msg" id="vloadingMsg"></div></div>
     <button class="fs-float" id="fsFloat">&#x2715; Exit fullscreen</button>
-    <video id="vid" preload="metadata">
+    ${/\.m3u8$/i.test(videoFilename) ? `<video id="vid" preload="metadata" data-hls="${escHTML(videoFilename)}">
+      <track id="cctrack" kind="subtitles" label="Captions" src=""/>
+    </video>
+    <video id="prevVid" preload="none" muted style="display:none" data-hls="${escHTML(videoFilename)}"></video>` : `<video id="vid" preload="metadata">
       <source src="${videoFilename}" type="video/mp4"/>
       <track id="cctrack" kind="subtitles" label="Captions" src=""/>
     </video>
     <video id="prevVid" preload="metadata" muted style="display:none">
       <source src="${videoFilename}" type="video/mp4"/>
-    </video>
+    </video>`}
     <div class="caps" id="caps" aria-hidden="true"></div>
     <div class="controls">
       <div class="seekwrap" id="sw" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="0:00">
@@ -1312,7 +1494,7 @@ select.speedsel.active{color:var(--active-clr);border-color:var(--active-border)
   <div class="dbg-log" id="dbgLog"></div>
 </div>
 
-<script>
+${/\.m3u8$/i.test(videoFilename) ? '<script src="hls.min.js"><\/script>\n' : ''}<script>
 // ── SCORM 1.2 API ──────────────────────────────────────────────────────────
 const SCORM=(()=>{
   let api=null,init=false;
@@ -1578,6 +1760,36 @@ const exitOverlay=document.getElementById('exitOverlay');
 const cancelExitBtn=document.getElementById('cancelExitBtn');
 const confirmExitBtn=document.getElementById('confirmExitBtn');
 const exitModalBody=document.getElementById('exitModalBody');
+
+// ── HLS streams ───────────────────────────────────────────────────────────
+// A video with data-hls is an HLS stream (a .m3u8 playlist and its segments). hls.js (hls.min.js,
+// next to this page) plays it where the browser has Media Source Extensions; Safari on older
+// iPhones plays it itself. The seek bar's preview video loads it only when first needed.
+function attachStream(v,forPreviews){
+  const src=v.getAttribute('data-hls');
+  if(!src||v._streamOn)return;
+  v._streamOn=true;
+  if(window.Hls&&Hls.isSupported()){
+    const h=new Hls(forPreviews?{capLevelToPlayerSize:true,maxBufferLength:3,maxMaxBufferLength:6,backBufferLength:0}:{});
+    let netTries=0,mediaTries=0;
+    h.on(Hls.Events.ERROR,(e,d)=>{
+      if(!d.fatal)return;
+      // Try again after a network problem, then once more after a decoding problem, before giving up
+      if(d.type===Hls.ErrorTypes.NETWORK_ERROR&&netTries<3){netTries++;setTimeout(()=>h.startLoad(),1000*netTries);return;}
+      if(d.type===Hls.ErrorTypes.MEDIA_ERROR&&mediaTries<2){mediaTries++;h.recoverMediaError();return;}
+      if(!forPreviews)loadFailedMsg();
+    });
+    h.on(Hls.Events.FRAG_LOADED,()=>{netTries=0;});
+    h.loadSource(src);
+    h.attachMedia(v);
+    v._hls=h;
+  }else if(v.canPlayType('application/vnd.apple.mpegurl')){
+    v.src=src;
+  }else if(!forPreviews){
+    setTimeout(loadFailedMsg,0);
+  }
+}
+attachStream(vid,false);
 
 // ── Bookmark helpers ───────────────────────────────────────────────────────
 // SCORM 1.2 bookmark = cmi.suspend_data (string, max 4096 chars)
@@ -2135,6 +2347,7 @@ function showPrevFrame(slot){
 }
 function previewAt(t){
   if(!dur||!prevVid)return;
+  if(prevVid.hasAttribute('data-hls'))attachStream(prevVid,true);
   const slot=prevSlotOf(t);
   prevWant=slot;
   if(prevShown===slot)return;
@@ -2805,7 +3018,7 @@ function manifestId(title) {
   return 'scorm_' + (slug ? slug + '_' : '') + h.toString(36);
 }
 
-function buildManifest(title, hasCaptions, durationSecs, desc, idOverride) {
+function buildManifest(title, hasCaptions, durationSecs, desc, idOverride, videoFiles) {
   const x = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   const xTitle = x(title);
   const xDesc  = x(desc || '');
@@ -2854,7 +3067,7 @@ function buildManifest(title, hasCaptions, durationSecs, desc, idOverride) {
     <resource identifier="resource_1" type="webcontent" adlcp:scormtype="sco" href="index.html">
       <file href="index.html"/>
       <file href="config.xml"/>
-      <file href="video.mp4"/>
+      ${(videoFiles || ['video.mp4']).map(f => '<file href="' + x(f.split('/').map(encodeURIComponent).join('/')) + '"/>').join('\n      ')}
       ${hasCaptions ? '<file href="captions.vtt"/>' : ''}
     </resource>
   </resources>
@@ -2999,7 +3212,7 @@ async function buildZip(entries, onProgress) {
 
 // ─── Generate package ─────────────────────────────────────────────────────
 generateBtn.addEventListener('click', async () => {
-  if (!selectedFile) return;
+  if (!selectedFile && !selectedHls) return;
   // A link still being edited goes into the package as edited; an empty title or URL has to be fixed first
   if (!saveLinkEdit()) { alert('Please finish editing the link: it needs both a title and a URL.'); return; }
 
@@ -3027,7 +3240,7 @@ generateBtn.addEventListener('click', async () => {
   try {
     // Read duration from the preview player if metadata is already loaded, else detect via temp element
     const previewVidEl = document.getElementById('previewVid');
-    const durationSecs = (previewVidEl && isFinite(previewVidEl.duration) && previewVidEl.duration > 0)
+    const durationSecs = selectedHls ? selectedHls.duration : (previewVidEl && isFinite(previewVidEl.duration) && previewVidEl.duration > 0)
       ? previewVidEl.duration
       : await new Promise(resolve => {
           const tmp = document.createElement('video');
@@ -3053,17 +3266,25 @@ generateBtn.addEventListener('click', async () => {
     }
     const hasCaptions = !!vttText;
 
-    const playerHTML = buildPlayerHTML(title, 'video.mp4', vttText, desc, threshold, allowSelfComplete, enableAck, ackText, ackBtnLabel, ccDefaultOn, externalLinks, playerTheme, selfCompleteAfter, autoplay, showHeader, preventSkip);
+    // An HLS stream: its playlist and files in the video folder, and hls.js to play it
+    const videoPath = selectedHls ? selectedHls.playlist : 'video.mp4';
+    const videoFiles = selectedHls ? [...selectedHls.files.map(f => f.name), 'hls.min.js'] : ['video.mp4'];
+    const playerHTML = buildPlayerHTML(title, videoPath, vttText, desc, threshold, allowSelfComplete, enableAck, ackText, ackBtnLabel, ccDefaultOn, externalLinks, playerTheme, selfCompleteAfter, autoplay, showHeader, preventSkip);
     const keepImportedId = importedManifestId && document.getElementById('keepId').checked;
-    const manifest = buildManifest(title, hasCaptions, durationSecs, desc, keepImportedId ? importedManifestId : null);
-    const configXml = buildConfigXml(title, 'video.mp4', desc, threshold, allowSelfComplete, enableAck, ackText, ackBtnLabel, ccDefaultOn, externalLinks, playerTheme, selfCompleteAfter, autoplay, showHeader, preventSkip);
+    const manifest = buildManifest(title, hasCaptions, durationSecs, desc, keepImportedId ? importedManifestId : null, videoFiles);
+    const configXml = buildConfigXml(title, videoPath, desc, threshold, allowSelfComplete, enableAck, ackText, ackBtnLabel, ccDefaultOn, externalLinks, playerTheme, selfCompleteAfter, autoplay, showHeader, preventSkip);
 
     const entries = [
       { name: 'imsmanifest.xml', data: manifest },
       { name: 'config.xml', data: configXml },
-      { name: 'index.html', data: playerHTML },
-      { name: 'video.mp4', data: selectedFile }
+      { name: 'index.html', data: playerHTML }
     ];
+    if (selectedHls) {
+      for (const f of selectedHls.files) entries.push({ name: f.name, data: f.parts ? renderPlaylist(f.parts, r => r.uri) : f.data });
+      entries.push({ name: 'hls.min.js', data: await hlsLibrary() });
+    } else {
+      entries.push({ name: 'video.mp4', data: selectedFile });
+    }
     if (vttText) entries.push({ name: 'captions.vtt', data: vttText });
 
     const blob = await buildZip(entries, f => {

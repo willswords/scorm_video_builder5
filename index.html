@@ -801,6 +801,36 @@ const cancelExitBtn=document.getElementById('cancelExitBtn');
 const confirmExitBtn=document.getElementById('confirmExitBtn');
 const exitModalBody=document.getElementById('exitModalBody');
 
+// ── HLS streams ───────────────────────────────────────────────────────────
+// A video with data-hls is an HLS stream (a .m3u8 playlist and its segments). hls.js (hls.min.js,
+// next to this page) plays it where the browser has Media Source Extensions; Safari on older
+// iPhones plays it itself. The seek bar's preview video loads it only when first needed.
+function attachStream(v,forPreviews){
+  const src=v.getAttribute('data-hls');
+  if(!src||v._streamOn)return;
+  v._streamOn=true;
+  if(window.Hls&&Hls.isSupported()){
+    const h=new Hls(forPreviews?{capLevelToPlayerSize:true,maxBufferLength:3,maxMaxBufferLength:6,backBufferLength:0}:{});
+    let netTries=0,mediaTries=0;
+    h.on(Hls.Events.ERROR,(e,d)=>{
+      if(!d.fatal)return;
+      // Try again after a network problem, then once more after a decoding problem, before giving up
+      if(d.type===Hls.ErrorTypes.NETWORK_ERROR&&netTries<3){netTries++;setTimeout(()=>h.startLoad(),1000*netTries);return;}
+      if(d.type===Hls.ErrorTypes.MEDIA_ERROR&&mediaTries<2){mediaTries++;h.recoverMediaError();return;}
+      if(!forPreviews)loadFailedMsg();
+    });
+    h.on(Hls.Events.FRAG_LOADED,()=>{netTries=0;});
+    h.loadSource(src);
+    h.attachMedia(v);
+    v._hls=h;
+  }else if(v.canPlayType('application/vnd.apple.mpegurl')){
+    v.src=src;
+  }else if(!forPreviews){
+    setTimeout(loadFailedMsg,0);
+  }
+}
+attachStream(vid,false);
+
 // ── Bookmark helpers ───────────────────────────────────────────────────────
 // SCORM 1.2 bookmark = cmi.suspend_data (string, max 4096 chars)
 // We store JSON: { t: currentTime, b: base64-encoded bit-array of buckets }
@@ -1357,6 +1387,7 @@ function showPrevFrame(slot){
 }
 function previewAt(t){
   if(!dur||!prevVid)return;
+  if(prevVid.hasAttribute('data-hls'))attachStream(prevVid,true);
   const slot=prevSlotOf(t);
   prevWant=slot;
   if(prevShown===slot)return;
