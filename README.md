@@ -29,6 +29,32 @@ The builder checks the stream before packaging. It says so if a file the playlis
 
 In the package the stream is in a `video` folder, with `hls.min.js` next to the player. That's [hls.js](https://github.com/video-dev/hls.js) (Apache License 2.0, see `hls.js-LICENSE.txt`), which plays HLS in Chrome, Edge and Firefox; Safari plays it itself. The builder includes its own copy, so it works offline. Importing a package with a stream brings the stream back.
 
+### Making a stream in several qualities from an MP4
+
+Several qualities are what help learners on slow or unreliable connections: the player drops to a lower quality instead of stopping to load, and goes back up when the connection improves. `make-hls.ps1` makes them from an MP4 with ffmpeg:
+
+```powershell
+.\make-hls.ps1 "C:\Videos\Safety briefing.mp4"
+```
+
+It writes `Safety briefing-hls.zip` next to the video, with 1080p, 720p and 480p. It only makes the sizes up to the video's own, so a 720p video gets 720p and 480p. Drop the zip on step 1 of the builder.
+
+- **Needs** ffmpeg and ffprobe. To install them: `winget install Gyan.FFmpeg`, then open a new PowerShell window.
+- **Options:**
+  - `-Qualities 720,480,360` chooses other sizes.
+  - `-Preset veryfast` is quicker, at the cost of larger files; the default is `medium`.
+  - `-Output <file.zip>` names the zip.
+  - `-Force` replaces an existing zip.
+  - `Get-Help .\make-hls.ps1 -Detailed` explains them all.
+- **Portrait and phone videos** are handled: the sizes apply to the shorter side, and a video recorded sideways comes out upright.
+- **The encoding:** H.264 video at about 5, 2.8 and 1.4 Mbit/s, AAC sound at 128 kbit/s, 6-second segments, and a keyframe every 2 seconds so the player can switch quality cleanly.
+- **Time:** about a quarter to half of the video's length on a typical PC with the default preset.
+- **If Windows blocks the script** ("running scripts is disabled on this system"), run it as:
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\make-hls.ps1 "C:\Videos\Safety briefing.mp4"
+  ```
+
 ## Updating a package you built earlier
 
 1. Open the builder and drop the old `.zip` on **Start from an existing package** at the bottom, or click it to browse. The video, captions, and all settings are loaded.
@@ -83,6 +109,7 @@ The seek bar shows which parts have been watched. When the learner has watched e
 | `Player Theme Preview.html` | Previews the player themes |
 | `placeholder.mp4`, `placeholder.vtt` | A short test video and captions |
 | `CHANGELOG.md` | What changed in each update |
+| `make-hls.ps1` | Makes an HLS stream in several qualities from an MP4, zipped for the builder (needs ffmpeg) |
 | `hls.js-LICENSE.txt` | The licence of hls.js, which the builders include to play HLS streams |
 
 ## Testing a package before uploading it

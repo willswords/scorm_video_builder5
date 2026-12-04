@@ -1549,7 +1549,8 @@ async function readHlsStream(zip, within, onProgress) {
   const resolve = (from, uri) => {
     if (/^[a-z][a-z0-9+.-]*:/i.test(uri) || uri.startsWith('/')) throw new Error(from + ' refers to ' + uri + ', which isn’t in the zip. All of the stream’s files need to be in the zip.');
     const out = [];
-    for (const part of (dirOf(from) + uri.split(/[?#]/)[0]).split('/')) {
+    // A backslash is a folder separator too (ffmpeg on Windows can write them)
+    for (const part of (dirOf(from) + uri.split(/[?#]/)[0]).replace(/\\/g, '/').split('/')) {
       if (part === '..') out.pop(); else if (part && part !== '.') out.push(part);
     }
     let n = out.join('/');
@@ -4314,7 +4315,7 @@ generateBtn.addEventListener('click', async () => {
       { name: 'index.html', data: playerHTML }
     ];
     if (selectedHls) {
-      for (const f of selectedHls.files) entries.push({ name: f.name, data: f.parts ? renderPlaylist(f.parts, r => r.uri) : f.data });
+      for (const f of selectedHls.files) entries.push({ name: f.name, data: f.parts ? renderPlaylist(f.parts, r => r.uri.replace(/\\/g, '/')) : f.data });
       entries.push({ name: 'hls.min.js', data: await hlsLibrary() });
     } else {
       entries.push({ name: 'video.mp4', data: selectedFile });
